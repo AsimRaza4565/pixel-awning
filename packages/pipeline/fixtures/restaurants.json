@@ -1,0 +1,318 @@
+[
+  {
+    "lead": {
+      "id": "mock-marigold-kitchen",
+      "source": "mock",
+      "name": "Marigold Kitchen",
+      "niche": "restaurant",
+      "category": "brunch café",
+      "address": { "street": "418 Larkspur Ave", "city": "Austin", "region": "TX", "postcode": "78704", "country": "US" },
+      "geo": { "lat": 30.2457, "lng": -97.7648 },
+      "phone": "(512) 555-0142",
+      "email": "hello@marigoldkitchen.example",
+      "website": "http://marigoldkitchen.example",
+      "hours": [
+        { "days": "Tue–Fri", "time": "7:00 AM – 2:00 PM" },
+        { "days": "Sat–Sun", "time": "8:00 AM – 3:00 PM" },
+        { "days": "Mon", "time": "Closed" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2017,
+      "https": false,
+      "viewport": false,
+      "telLink": false,
+      "pagespeedMobile": 31
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Migas plate", "description": "Scrambled eggs, crispy tortilla strips, salsa roja and black beans." },
+        { "name": "Lemon ricotta pancakes", "description": "Three pancakes with blueberry compote." },
+        { "name": "Breakfast tacos", "description": "Choose two: potato and egg, chorizo, or bean and cheese." },
+        { "name": "Seasonal grain bowl", "description": "Roasted vegetables, farro, soft egg and green sauce." },
+        { "name": "Cold brew", "description": "Brewed in house every morning." }
+      ],
+      "about": "Family-run brunch café on Larkspur Ave. Opened by two sisters. Cooks breakfast and lunch from scratch and serves local coffee.",
+      "emails": ["hello@marigoldkitchen.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-little-crumb",
+      "source": "mock",
+      "name": "Little Crumb Bakery",
+      "niche": "restaurant",
+      "category": "bakery",
+      "address": { "street": "2210 SE Alder St", "city": "Portland", "region": "OR", "postcode": "97214", "country": "US" },
+      "geo": { "lat": 45.5178, "lng": -122.6415 },
+      "phone": "(503) 555-0118",
+      "email": "orders@littlecrumb.example",
+      "website": "http://littlecrumb.example",
+      "hours": [
+        { "days": "Wed–Sun", "time": "7:00 AM – 1:00 PM" },
+        { "days": "Mon–Tue", "time": "Closed" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2016,
+      "https": true,
+      "viewport": true,
+      "telLink": false,
+      "pagespeedMobile": 44
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Country sourdough", "description": "Naturally leavened loaf, baked daily." },
+        { "name": "Morning bun", "description": "Laminated dough with orange sugar." },
+        { "name": "Cardamom knot" },
+        { "name": "Seasonal galette", "description": "Fruit changes with the market." },
+        { "name": "Custom cakes", "description": "Order at least three days ahead." }
+      ],
+      "about": "Small neighborhood bakery in Southeast Portland. Bakes bread and pastries in small batches every morning. Takes custom cake orders by email.",
+      "brandColor": "#9a3b5c",
+      "emails": ["orders@littlecrumb.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-smoke-and-timber",
+      "source": "mock",
+      "name": "Smoke & Timber BBQ",
+      "niche": "restaurant",
+      "category": "barbecue joint",
+      "address": { "street": "1907 Southwest Blvd", "city": "Kansas City", "region": "MO", "postcode": "64108", "country": "US" },
+      "geo": { "lat": 39.0812, "lng": -94.5924 },
+      "phone": "(816) 555-0167",
+      "email": "pitmaster@smoketimber.example",
+      "website": "http://smoketimber.example",
+      "hours": [
+        { "days": "Wed–Sun", "time": "11:00 AM – Sold out" },
+        { "days": "Mon–Tue", "time": "Closed" }
+      ],
+      "rating": 4.7,
+      "reviewCount": 812
+    },
+    "site": {
+      "copyrightYear": 2015,
+      "https": false,
+      "viewport": false,
+      "telLink": false,
+      "pagespeedMobile": 22
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Burnt ends", "description": "Brisket point, smoked and sauced." },
+        { "name": "Sliced brisket", "description": "Smoked over hickory." },
+        { "name": "Pulled pork sandwich" },
+        { "name": "St. Louis ribs", "description": "Half or full rack." },
+        { "name": "Cheesy corn bake" },
+        { "name": "Family pack", "description": "Two meats, three sides and bread. Feeds four." }
+      ],
+      "about": "Barbecue joint on Southwest Blvd. Smokes meats over hickory every morning and serves until sold out. Offers catering for groups.",
+      "emails": ["pitmaster@smoketimber.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-tonys-corner-slice",
+      "source": "mock",
+      "name": "Tony's Corner Slice",
+      "niche": "restaurant",
+      "category": "pizza place",
+      "address": { "street": "1131 E Passyunk Ave", "city": "Philadelphia", "region": "PA", "postcode": "19147", "country": "US" },
+      "geo": { "lat": 39.9339, "lng": -75.1597 },
+      "phone": "(215) 555-0133",
+      "email": "tony@cornerslice.example",
+      "website": "http://cornerslice.example",
+      "hours": [
+        { "days": "Mon–Thu", "time": "11:00 AM – 10:00 PM" },
+        { "days": "Fri–Sat", "time": "11:00 AM – 1:00 AM" },
+        { "days": "Sun", "time": "12:00 PM – 9:00 PM" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2014,
+      "https": true,
+      "viewport": false,
+      "telLink": false,
+      "pagespeedMobile": 38
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Plain slice" },
+        { "name": "Grandma pie", "description": "Square pie with crushed tomato and garlic." },
+        { "name": "Pepperoni cup slice" },
+        { "name": "White pie", "description": "Ricotta, mozzarella and garlic." },
+        { "name": "Garlic knots" }
+      ],
+      "about": "Corner pizza shop on East Passyunk. Sells pizza by the slice and whole pies for pickup. Open late on weekends.",
+      "brandColor": "#c8102e",
+      "emails": ["tony@cornerslice.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-la-palma-taqueria",
+      "source": "mock",
+      "name": "La Palma Taqueria",
+      "niche": "restaurant",
+      "category": "taqueria",
+      "address": { "street": "804 Fredericksburg Rd", "city": "San Antonio", "region": "TX", "postcode": "78201", "country": "US" },
+      "geo": { "lat": 29.4483, "lng": -98.5161 },
+      "phone": "(210) 555-0129",
+      "email": "lapalma@lapalmatacos.example",
+      "website": "http://lapalmatacos.example",
+      "hours": [
+        { "days": "Mon–Sat", "time": "6:00 AM – 9:00 PM" },
+        { "days": "Sun", "time": "7:00 AM – 3:00 PM" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2019,
+      "https": false,
+      "viewport": true,
+      "telLink": true,
+      "pagespeedMobile": 47
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Barbacoa tacos", "description": "Weekends only." },
+        { "name": "Al pastor tacos", "description": "With pineapple, onion and cilantro." },
+        { "name": "Breakfast tacos", "description": "On handmade flour tortillas." },
+        { "name": "Menudo", "description": "Saturday and Sunday." },
+        { "name": "Aguas frescas", "description": "Horchata, jamaica or tamarindo." }
+      ],
+      "about": "Taqueria on Fredericksburg Rd. Makes flour tortillas by hand every morning. Serves breakfast from 6 AM.",
+      "emails": ["lapalma@lapalmatacos.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-juniper-and-vine",
+      "source": "mock",
+      "name": "Juniper & Vine",
+      "niche": "restaurant",
+      "category": "wine bar and bistro",
+      "address": { "street": "56 Lexington Ave", "city": "Asheville", "region": "NC", "postcode": "28801", "country": "US" },
+      "geo": { "lat": 35.5967, "lng": -82.5531 },
+      "phone": "(828) 555-0151",
+      "email": "reservations@junipervine.example",
+      "website": "http://junipervine.example",
+      "hours": [
+        { "days": "Wed–Thu", "time": "5:00 PM – 10:00 PM" },
+        { "days": "Fri–Sat", "time": "5:00 PM – 11:00 PM" },
+        { "days": "Sun–Tue", "time": "Closed" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2018,
+      "https": true,
+      "viewport": true,
+      "telLink": false,
+      "pagespeedMobile": 41
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Cheese and charcuterie board", "description": "Three cheeses, two cured meats, preserves." },
+        { "name": "Trout amandine", "description": "Local trout, brown butter, almonds." },
+        { "name": "Mushroom risotto" },
+        { "name": "Steak frites", "description": "Hanger steak, herb butter, fries." },
+        { "name": "Wines by the glass", "description": "List changes weekly." },
+        { "name": "Chocolate pot de crème" }
+      ],
+      "about": "Wine bar and bistro on Lexington Ave in downtown Asheville. Serves dinner Wednesday to Saturday. Takes reservations by phone and email.",
+      "emails": ["reservations@junipervine.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-kumo-ramen",
+      "source": "mock",
+      "name": "Kumo Ramen House",
+      "niche": "restaurant",
+      "category": "ramen shop",
+      "address": { "street": "1520 12th Ave", "city": "Seattle", "region": "WA", "postcode": "98122", "country": "US" },
+      "geo": { "lat": 47.6145, "lng": -122.3166 },
+      "phone": "(206) 555-0175",
+      "email": "info@kumoramen.example",
+      "website": "http://kumoramen.example",
+      "hours": [
+        { "days": "Tue–Sun", "time": "11:30 AM – 9:30 PM" },
+        { "days": "Mon", "time": "Closed" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2020,
+      "https": true,
+      "viewport": true,
+      "telLink": false,
+      "pagespeedMobile": 52
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Tonkotsu ramen", "description": "Pork broth, chashu, ajitama egg, scallion." },
+        { "name": "Shoyu ramen", "description": "Chicken and dashi broth with soy tare." },
+        { "name": "Spicy miso ramen" },
+        { "name": "Vegan tantanmen", "description": "Sesame broth, tofu, bok choy." },
+        { "name": "Gyoza", "description": "Pan-fried pork dumplings." }
+      ],
+      "about": "Ramen shop on 12th Ave in Capitol Hill. Makes broth in house. No reservations; walk-ins only.",
+      "emails": ["info@kumoramen.example"],
+      "socials": []
+    }
+  },
+  {
+    "lead": {
+      "id": "mock-saffron-table",
+      "source": "mock",
+      "name": "Saffron Table",
+      "niche": "restaurant",
+      "category": "Indian restaurant",
+      "address": { "street": "3318 N High St", "city": "Columbus", "region": "OH", "postcode": "43202", "country": "US" },
+      "geo": { "lat": 40.0281, "lng": -83.0137 },
+      "phone": "(614) 555-0186",
+      "email": "namaste@saffrontable.example",
+      "website": "http://saffrontable.example",
+      "hours": [
+        { "days": "Mon–Thu", "time": "11:00 AM – 9:00 PM" },
+        { "days": "Fri–Sat", "time": "11:00 AM – 10:00 PM" },
+        { "days": "Sun", "time": "12:00 PM – 8:00 PM" }
+      ]
+    },
+    "site": {
+      "copyrightYear": 2013,
+      "https": false,
+      "viewport": false,
+      "telLink": false,
+      "pagespeedMobile": 27
+    },
+    "enrichment": {
+      "fetchedAt": "2026-12-05T00:00:00.000Z",
+      "menuItems": [
+        { "name": "Lunch thali", "description": "Weekdays 11 AM to 3 PM." },
+        { "name": "Chicken tikka masala" },
+        { "name": "Chana masala", "description": "Vegan." },
+        { "name": "Lamb rogan josh" },
+        { "name": "Garlic naan", "description": "Baked in the tandoor." },
+        { "name": "Mango lassi" }
+      ],
+      "about": "Indian restaurant on North High St in Clintonville. Serves North Indian dishes, a weekday lunch thali and many vegetarian options. Offers takeout and catering.",
+      "brandColor": "#7c2d80",
+      "emails": ["namaste@saffrontable.example"],
+      "socials": []
+    }
+  }
+]

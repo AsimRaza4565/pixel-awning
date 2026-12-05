@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets
+.env
+.env.local
+.env.*.local
+
+# generated data (rebuilt by the pipeline)
+data/leads.db
+data/leads.db-*
+data/sites/
+data/cache/
+outreach/
+exports/

@@ -1,0 +1,21 @@
+{
+  "name": "@glowup/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": "./src/schema.ts",
+    "./themes": "./src/themes.ts",
+    "./color": "./src/color.ts",
+    "./slug": "./src/slug.ts",
+    "./paths": "./src/paths.ts",
+    "./config": "./src/config.ts",
+    "./db": "./src/db.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

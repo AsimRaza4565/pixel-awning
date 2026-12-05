@@ -1,0 +1,29 @@
+{
+  "name": "glowup",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --filter @glowup/sites dev",
+    "build:sites": "pnpm --filter @glowup/sites build",
+    "find": "pnpm --filter @glowup/pipeline cli find",
+    "score": "pnpm --filter @glowup/pipeline cli score",
+    "enrich": "pnpm --filter @glowup/pipeline cli enrich",
+    "generate": "pnpm --filter @glowup/pipeline cli generate",
+    "outreach": "pnpm --filter @glowup/pipeline cli outreach",
+    "status": "pnpm --filter @glowup/pipeline cli status",
+    "report": "pnpm --filter @glowup/pipeline cli report",
+    "all": "pnpm --filter @glowup/pipeline cli all",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

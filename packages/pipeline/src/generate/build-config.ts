@@ -1,0 +1,73 @@
+import type { LeadRecord } from "@glowup/shared/db";
+import {
+  SiteConfigSchema,
+  type CopyOverride,
+  type SiteConfig,
+  type SiteConfigInput,
+} from "@glowup/shared/schema";
+import { paletteFor, themeFor } from "@glowup/shared/themes";
+import { restaurantCopy } from "../copy/templates";
+
+export interface BuildOptions {
+  studioName: string;
+  override?: CopyOverride;
+  now?: Date;
+}
+
+/** Build and validate a SiteConfig from a lead's facts, templates and optional copy file. */
+export function buildSiteConfig(record: LeadRecord, opts: BuildOptions): SiteConfig {
+  const { lead, enrichment, slug } = record;
+  const email = lead.email ?? enrichment?.emails[0];
+  const copy = restaurantCopy(lead, enrichment, email);
+  const o = opts.override ?? {};
+
+  const provenance: Record<string, "source" | "template" | "copy"> = {
+    businessName: "source",
+    category: "source",
+    address: "source",
+    hours: "source",
+    services: "source",
+    about: enrichment?.about ? "source" : "template",
+    tagline: "template",
+    heroHeadline: "template",
+    heroSubtext: "template",
+    primaryCta: "source",
+  };
+  if (lead.phone) provenance.phone = "source";
+  if (email) provenance.email = "source";
+  for (const key of Object.keys(o)) provenance[key] = "copy";
+
+  const theme = o.theme ?? themeFor(lead.category);
+
+  const input: SiteConfigInput = {
+    slug,
+    leadId: lead.id,
+    businessName: lead.name,
+    niche: lead.niche,
+    category: lead.category,
+    theme,
+    palette: paletteFor(theme, enrichment?.brandColor),
+    tagline: o.tagline ?? copy.tagline,
+    heroHeadline: o.heroHeadline ?? copy.heroHeadline,
+    heroSubtext: o.heroSubtext ?? copy.heroSubtext,
+    primaryCta: { label: copy.ctaLabel, href: copy.ctaHref },
+    servicesTitle: o.servicesTitle ?? copy.servicesTitle,
+    services: o.services ?? (enrichment?.menuItems ?? []).slice(0, 12),
+    aboutTitle: o.aboutTitle ?? copy.aboutTitle,
+    about: o.about ?? copy.about,
+    address: lead.address,
+    phone: lead.phone,
+    email,
+    hours: lead.hours,
+    geo: lead.geo,
+    rating: lead.rating,
+    reviewCount: lead.reviewCount,
+    reviews: [],
+    images: [],
+    seo: { title: copy.seoTitle, description: copy.seoDescription },
+    concept: { studioName: opts.studioName, generatedAt: (opts.now ?? new Date()).toISOString() },
+    provenance,
+  };
+
+  return SiteConfigSchema.parse(input);
+}
