@@ -17,6 +17,8 @@ interface Checked {
   score: number | null;
   state: string;
   error: string | null;
+  /** Set when the business looks closed; it was skipped rather than added. */
+  closed?: string | null;
   hasEmail: boolean;
 }
 
@@ -122,7 +124,8 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
 
   const busy = phase === "searching" || phase === "checking";
   const done = results.length;
-  const withEmail = results.filter((r) => r.hasEmail && r.state === "done").length;
+  const closed = results.filter((r) => r.closed).length;
+  const withEmail = results.filter((r) => r.hasEmail && r.state === "done" && !r.closed).length;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
@@ -227,6 +230,7 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
             <div className="mt-2 flex items-center justify-between text-sm text-neutral-600">
               <span>
                 {done} of {total} websites checked · {withEmail} with an email
+                {closed > 0 && ` · ${closed} skipped as closed`}
               </span>
               {phase === "checking" && (
                 <button type="button" onClick={() => (stop.current = true)} className="text-neutral-500 underline hover:text-neutral-900">
@@ -238,8 +242,15 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
               {[...results].reverse().map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="truncate">{r.name}</span>
-                  <span className={r.state === "error" ? "text-red-700" : "tabular-nums text-neutral-600"}>
-                    {r.state === "error" ? "check failed" : `score ${r.score ?? "–"}${r.hasEmail ? "" : " · no email"}`}
+                  <span
+                    title={r.closed ?? undefined}
+                    className={r.state === "error" ? "text-red-700" : r.closed ? "text-amber-700" : "tabular-nums text-neutral-600"}
+                  >
+                    {r.state === "error"
+                      ? "check failed"
+                      : r.closed
+                        ? "skipped · looks closed"
+                        : `score ${r.score ?? "–"}${r.hasEmail ? "" : " · no email"}`}
                   </span>
                 </li>
               ))}

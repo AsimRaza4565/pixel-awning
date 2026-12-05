@@ -89,6 +89,8 @@ export const SiteSignalsSchema = z.object({
   pagespeedMobile: z.number().min(0).max(100).optional(),
   copyrightYear: z.number().int().optional(),
   telLink: z.boolean().optional(),
+  /** Why the business looks closed (site says so, domain gone, parked); such leads are skipped. */
+  closed: z.string().max(120).optional(),
 });
 export type SiteSignals = z.infer<typeof SiteSignalsSchema>;
 

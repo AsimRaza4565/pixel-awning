@@ -7,6 +7,8 @@ export interface PageFindings {
   telLink: boolean;
   copyrightYear?: number;
   parked: boolean;
+  /** The page says the business has closed for good. */
+  closedNotice: boolean;
   brandColor?: string;
   emails: string[];
   socials: string[];
@@ -29,12 +31,45 @@ export function analyzeHtml(html: string, pageUrl: string, year = new Date().get
     telLink: /href\s*=\s*["']\s*tel:/i.test(html),
     copyrightYear: copyrightYear(html, year),
     parked: PARKED.some((re) => re.test(html)) && html.length < 60_000,
+    closedNotice: closedNotice(html),
     brandColor: brandColor(html),
     emails: emails(html, pageUrl),
     socials: socials(html),
     hours: hoursFromJsonLd(html),
     contactUrl: contactLink(html, pageUrl),
   };
+}
+
+const CLOSED = [
+  /\bpermanently closed\b/i,
+  /\bclosed permanently\b/i,
+  /\bclosed for good\b(?!\s+friday)/i,
+  /\bclosed (?:our|its|their|the) doors\b/i,
+  /\b(?:has|have) closed (?:for good|permanently|its doors|our doors)\b/i,
+  /\bout of business\b/i,
+  /\bceased (?:operations|trading)\b/i,
+  /\bno longer (?:open|in business|operating)\b/i,
+];
+
+/** Nearby words that mean "not really closed": a break, a move, or just one location. */
+const NOT_CLOSED = /temporar|until further|reopen|re-open|relocat|moved to|new location|other location|for the (?:day|night|holiday|season)|today|tonight/i;
+
+/** True when the page's visible text says the business has shut down for good. */
+export function closedNotice(html: string): boolean {
+  const text = html
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&#39;|&rsquo;/gi, "'")
+    .replace(/\s+/g, " ");
+  for (const re of CLOSED) {
+    const g = new RegExp(re.source, "gi");
+    for (const m of text.matchAll(g)) {
+      const around = text.slice(Math.max(0, m.index - 80), m.index + m[0].length + 80);
+      if (!NOT_CLOSED.test(around)) return true;
+    }
+  }
+  return false;
 }
 
 function copyrightYear(html: string, year: number): number | undefined {

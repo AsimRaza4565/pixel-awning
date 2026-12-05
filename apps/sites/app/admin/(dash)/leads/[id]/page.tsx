@@ -62,7 +62,12 @@ export default async function LeadPage({ params }: Props) {
             </div>
             {record.checkState === "pending" && <p className="mt-3 text-sm text-neutral-500">Not checked yet. Use “Re-check website”.</p>}
             {record.checkState === "error" && <p className="mt-3 text-sm text-red-700">The check failed: {record.checkError}</p>}
-            {record.checkState === "done" && (
+            {record.checkState === "done" && signals?.closed && (
+              <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                This business looks closed ({signals.closed}), so it was skipped and no demo was built.
+              </p>
+            )}
+            {record.checkState === "done" && !signals?.closed && (
               <>
                 {record.scoreReasons.length ? (
                   <ul className="mt-3 flex flex-col gap-2 text-sm">

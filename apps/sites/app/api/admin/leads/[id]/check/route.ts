@@ -17,6 +17,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
       score: r.score ?? null,
       state: r.checkState,
       error: r.checkError ?? null,
+      closed: r.signals?.closed ?? null,
       hasEmail: Boolean(r.lead.email ?? r.enrichment?.emails[0]),
     });
   } catch (err) {

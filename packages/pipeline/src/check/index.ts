@@ -9,6 +9,13 @@ export interface WebsiteCheck {
 }
 
 const BLOCKED_STATUS = new Set([401, 403, 406, 429, 503]);
+/** Homepage answers that mean the site is gone, not just having a bad moment. */
+const GONE_STATUS = new Set([404, 410]);
+
+/** True when a fetch failed because the domain no longer exists in DNS. */
+function isDomainGone(err: unknown): boolean {
+  return (err as { cause?: { code?: string } })?.cause?.code === "ENOTFOUND";
+}
 
 type Attempt = { page: FetchedPage } | { error: unknown };
 
@@ -60,11 +67,13 @@ export async function checkWebsite(website: string, now = new Date()): Promise<W
 
     if ("error" in result) {
       signals.reachable = false;
+      if (isDomainGone(result.error)) signals.closed = "website address no longer exists";
     } else if (BLOCKED_STATUS.has(result.page.status) || result.page.headers.get("cf-mitigated")) {
       // Bot protection: we can't see the site, so we don't claim anything about it.
       signals.blocked = true;
     } else if (result.page.status >= 400) {
       signals.reachable = false;
+      if (GONE_STATUS.has(result.page.status)) signals.closed = `website homepage is gone (HTTP ${result.page.status})`;
     } else {
       const page = result.page;
       signals.reachable = true;
@@ -75,9 +84,11 @@ export async function checkWebsite(website: string, now = new Date()): Promise<W
       signals.telLink = findings.telLink;
       signals.copyrightYear = findings.copyrightYear;
       signals.parked = findings.parked;
+      if (findings.closedNotice) signals.closed = "website says the business has closed";
+      else if (findings.parked) signals.closed = "website address is parked or for sale";
 
-      // No email on the homepage? Try the contact page once.
-      if (!findings.emails.length && findings.contactUrl && robotsAllows(disallow, new URL(findings.contactUrl).pathname)) {
+      // No email on the homepage? Try the contact page once (not worth it for a closed business).
+      if (!signals.closed && !findings.emails.length && findings.contactUrl && robotsAllows(disallow, new URL(findings.contactUrl).pathname)) {
         await sleep(1000);
         const contact = await attempt(findings.contactUrl);
         if ("page" in contact && contact.page.status < 400) {
@@ -87,6 +98,12 @@ export async function checkWebsite(website: string, now = new Date()): Promise<W
         }
       }
     }
+  }
+
+  // A closed business is skipped, so don't wait for its speed test.
+  if (signals.closed) {
+    speed.catch(() => {});
+    return { signals, enrichment };
   }
 
   const ps = await speed;

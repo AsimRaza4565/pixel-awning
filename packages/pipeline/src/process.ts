@@ -1,4 +1,4 @@
-import { getLead, saveCheck, saveSite, type LeadRecord, type Sql } from "@pixel-awning/shared/db";
+import { getLead, saveCheck, saveSite, setStatus, type LeadRecord, type Sql } from "@pixel-awning/shared/db";
 import type { CopyOverride, Enrichment, SiteSignals } from "@pixel-awning/shared/schema";
 import { checkWebsite } from "./check";
 import { buildSiteConfig } from "./generate/build-config";
@@ -29,7 +29,14 @@ export async function processLead(sql: Sql, id: string): Promise<LeadRecord> {
           signals: { checkedAt: new Date().toISOString(), hasWebsite: false } satisfies SiteSignals,
           enrichment: { fetchedAt: new Date().toISOString(), menuItems: [], emails: [], socials: [], hours: [] } satisfies Enrichment,
         };
-    await finishLead(sql, record, signals, enrichment);
+    if (signals.closed) {
+      // Looks closed: keep the record (so later searches don't add it again) but take it
+      // off the active list and don't spend time building a demo.
+      await saveCheck(sql, id, { signals, enrichment, scoreReasons: [], checkState: "done" });
+      if (record.status === "new") await setStatus(sql, id, "skipped", `Looks closed: ${signals.closed}`);
+    } else {
+      await finishLead(sql, record, signals, enrichment);
+    }
   } catch (err) {
     await saveCheck(sql, id, {
       signals: record.signals,
