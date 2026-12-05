@@ -1,7 +1,6 @@
 import { getDb, getSettings } from "@pixel-awning/shared/db";
 import { SettingsForm } from "@/components/admin/LeadTools";
 import { card } from "@/components/admin/ui";
-import { loadSampleAction } from "../../actions";
 
 export default async function SettingsPage() {
   const settings = await getSettings(await getDb());
@@ -34,15 +33,6 @@ export default async function SettingsPage() {
               </div>
             ))}
           </dl>
-        </section>
-        <section className={card}>
-          <h2 className="font-semibold">Sample data</h2>
-          <p className="mt-1 text-sm text-neutral-500">Adds eight fictional restaurants, to see how demos look.</p>
-          <form action={loadSampleAction} className="mt-3">
-            <button type="submit" className="text-sm font-medium underline">
-              Load sample restaurants
-            </button>
-          </form>
         </section>
       </div>
     </div>

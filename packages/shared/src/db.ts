@@ -79,6 +79,8 @@ const MIGRATIONS: string[][] = [
        value TEXT NOT NULL
      )`,
   ],
+  // 2: remove the fictional sample restaurants (the sample-data feature was dropped)
+  [`DELETE FROM leads WHERE id LIKE 'mock-%'`],
 ];
 
 declare global {
@@ -214,6 +216,48 @@ export async function insertLeads(sql: Sql, items: Array<{ lead: Lead; slug: str
     }
   }
   return added;
+}
+
+/** Host of a URL without "www.", lower-case. */
+export function websiteHost(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : `http://${url}`).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+/** SQL for a stored lead's website host, matching websiteHost(). */
+const HOST_SQL = String.raw`lower(regexp_replace(data->>'website', '^[a-z]+://(www\.)?([^/:?#]+).*$', '\2', 'i'))`;
+
+/**
+ * Of these candidates, the ones already stored as leads (any status), matched by lead id
+ * or by website host, so a business is never found twice even if its source id changes.
+ */
+export async function knownLeads(sql: Sql, candidates: Array<{ id: string; website?: string }>): Promise<Set<string>> {
+  if (!candidates.length) return new Set();
+  const hosts = candidates.map((c) => websiteHost(c.website)).filter((h): h is string => Boolean(h));
+  const rows = await sql.query<{ id: string; host: string | null }>(
+    `SELECT id, ${HOST_SQL} AS host FROM leads WHERE id = ANY($1::text[]) OR ${HOST_SQL} = ANY($2::text[])`,
+    [candidates.map((c) => c.id), hosts],
+  );
+  const ids = new Set(rows.map((r) => r.id));
+  const knownHosts = new Set(rows.map((r) => r.host).filter((h): h is string => Boolean(h)));
+  return new Set(
+    candidates
+      .filter((c) => {
+        const host = websiteHost(c.website);
+        return ids.has(c.id) || (host !== undefined && knownHosts.has(host));
+      })
+      .map((c) => c.id),
+  );
+}
+
+/** How many leads are stored for a state, to size how far a repeat search must look. */
+export async function leadCountInRegion(sql: Sql, region: string): Promise<number> {
+  const rows = await sql.query<{ n: string | number }>("SELECT count(*) AS n FROM leads WHERE region = $1", [region]);
+  return Number(rows[0]?.n ?? 0);
 }
 
 export async function getLead(sql: Sql, idOrSlug: string): Promise<LeadRecord | undefined> {

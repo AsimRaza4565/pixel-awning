@@ -18,7 +18,6 @@
   "exports": {
     "./find": "./src/find/index.ts",
     "./process": "./src/process.ts",
-    "./sample": "./src/sample.ts",
     "./outreach": "./src/outreach/draft.ts"
   }
 }

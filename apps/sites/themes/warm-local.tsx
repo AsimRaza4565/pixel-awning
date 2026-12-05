@@ -1,3 +1,4 @@
+import { nicheWords } from "@pixel-awning/shared/niches";
 import { ArrowIcon, ClockIcon, PhoneIcon, PinIcon } from "@/components/icons";
 import { fraunces, inter } from "@/lib/fonts";
 import type { Theme } from "./types";
@@ -67,7 +68,7 @@ export const warmLocal: Theme = {
               </a>
               {site.services.length > 0 && (
                 <a href="#menu" className={t.btnAlt}>
-                  See the menu <ArrowIcon />
+                  {nicheWords(site.niche).seeOffer} <ArrowIcon />
                 </a>
               )}
             </div>
@@ -97,7 +98,7 @@ export const warmLocal: Theme = {
     return (
       <section id="menu" aria-labelledby="menu-title" className={t.section}>
         <div className={t.container}>
-          <p className={t.eyebrow}>Menu</p>
+          <p className={t.eyebrow}>{nicheWords(site.niche).offer}</p>
           <h2 id="menu-title" className={`${t.h2} mt-3`}>
             {site.servicesTitle}
           </h2>

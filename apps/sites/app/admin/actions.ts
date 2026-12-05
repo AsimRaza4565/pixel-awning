@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 import { getDb, getLead, saveSettings, setStatus, suppress } from "@pixel-awning/shared/db";
 import { CopyOverrideSchema, LeadStatusSchema, SettingsSchema, THEME_IDS } from "@pixel-awning/shared/schema";
 import { updateCopy } from "@pixel-awning/pipeline/process";
-import { loadSampleData } from "@pixel-awning/pipeline/sample";
 import { requireAdmin, safeEqual, SESSION_COOKIE, sessionToken } from "@/lib/auth";
 
 export interface FormState {
@@ -118,10 +117,4 @@ export async function saveCopyAction(_: FormState, form: FormData): Promise<Form
   }
   revalidatePath(`/admin/leads/${id}`);
   return { ok: true };
-}
-
-export async function loadSampleAction(): Promise<void> {
-  await requireAdmin();
-  await loadSampleData(await getDb());
-  revalidatePath("/admin", "layout");
 }

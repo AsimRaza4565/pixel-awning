@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { STATE_CODES, US_CITIES } from "@/lib/cities";
 import { btn, btnSecondary, card, input, label } from "./ui";
 
 interface Niche {
@@ -28,6 +29,8 @@ interface PendingSearch {
 type Phase = "idle" | "searching" | "checking" | "done" | "stopped";
 
 const CONCURRENCY = 3;
+const OTHER = "__other";
+const LIMITS = Array.from({ length: 10 }, (_, i) => (i + 1) * 5);
 
 async function postJson<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -53,6 +56,7 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
   const [searchId, setSearchId] = useState<string>();
   const [total, setTotal] = useState(0);
   const [results, setResults] = useState<Checked[]>([]);
+  const [city, setCity] = useState("Austin, TX");
   const stop = useRef(false);
 
   async function checkAll(ids: string[], id: string) {
@@ -83,14 +87,19 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
     const form = new FormData(e.currentTarget);
     setError(undefined);
     setPhase("searching");
-    setMessage("Looking up the city and searching Overture Maps. This can take a minute or two…");
+    const location = city === OTHER ? String(form.get("otherCity") ?? "") : city;
+    setMessage(`Searching ${location} on Overture Maps. This can take a minute or two…`);
     try {
-      const r = await postJson<{ searchId: string; area: string; added: number; matched: number; pending: string[] }>("/api/admin/searches", {
+      const r = await postJson<{ searchId: string; area: string; added: number; skipped: number; pending: string[] }>("/api/admin/searches", {
         niche: form.get("niche"),
-        location: form.get("location"),
+        location,
         limit: form.get("limit"),
       });
-      setMessage(`${r.area}: ${r.added} new businesses found${r.matched > r.added ? ` (${r.matched - r.added} were already in your list)` : ""}.`);
+      setMessage(
+        `${r.area}: ${r.added} new ${r.added === 1 ? "business" : "businesses"} found` +
+          (r.skipped ? `, ${r.skipped} skipped because they're already in your list` : "") +
+          (r.added === 0 ? ". Try another city or business type." : "."),
+      );
       if (!r.pending.length) {
         setPhase("done");
         router.refresh();
@@ -131,17 +140,42 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
           </select>
         </div>
         <div>
-          <label htmlFor="location" className={label}>
+          <label htmlFor="city" className={label}>
             US city
           </label>
-          <input id="location" name="location" required placeholder="Austin, TX" className={input} disabled={busy} />
+          <select id="city" value={city} onChange={(e) => setCity(e.target.value)} className={input} disabled={busy}>
+            {Object.entries(US_CITIES).map(([state, cities]) => (
+              <optgroup key={state} label={state}>
+                {cities.map((c) => {
+                  const value = `${c}, ${STATE_CODES[state]}`;
+                  return (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ))}
+            <option value={OTHER}>Other city…</option>
+          </select>
+          {city === OTHER && (
+            <input
+              name="otherCity"
+              required
+              autoFocus
+              aria-label="City and state"
+              placeholder="e.g. Round Rock, TX"
+              className={`${input} mt-2`}
+              disabled={busy}
+            />
+          )}
         </div>
         <div>
           <label htmlFor="limit" className={label}>
             How many
           </label>
-          <select id="limit" name="limit" defaultValue="25" className={input} disabled={busy}>
-            {[10, 25, 50].map((n) => (
+          <select id="limit" name="limit" defaultValue="10" className={input} disabled={busy}>
+            {LIMITS.map((n) => (
               <option key={n} value={n}>
                 {n} businesses
               </option>

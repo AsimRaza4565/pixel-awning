@@ -1,3 +1,4 @@
+import { nicheWords } from "@pixel-awning/shared/niches";
 import { PhoneIcon, StarIcon } from "@/components/icons";
 import { anton, archivo } from "@/lib/fonts";
 import type { Theme } from "./types";
@@ -60,7 +61,7 @@ export const boldDiner: Theme = {
             </a>
             {site.services.length > 0 && (
               <a href="#menu" className="font-semibold underline decoration-primary decoration-2 underline-offset-8">
-                See the menu
+                {nicheWords(site.niche).seeOffer}
               </a>
             )}
             {site.rating !== undefined && (
@@ -98,7 +99,7 @@ export const boldDiner: Theme = {
     return (
       <section id="menu" aria-labelledby="menu-title" className={t.section}>
         <div className={t.container}>
-          <p className={t.eyebrow}>Menu</p>
+          <p className={t.eyebrow}>{nicheWords(site.niche).offer}</p>
           <h2 id="menu-title" className={`${t.h2} mt-3`}>
             {site.servicesTitle}
           </h2>

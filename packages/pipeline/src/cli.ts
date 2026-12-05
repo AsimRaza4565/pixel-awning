@@ -3,11 +3,9 @@ import { getDb, listLeads, pendingLeadIds } from "@pixel-awning/shared/db";
 import { NICHE_IDS, type NicheId } from "@pixel-awning/shared/niches";
 import { runSearch } from "./find";
 import { processLead } from "./process";
-import { loadSampleData } from "./sample";
 
 /**
  * Command-line access to the same steps as the dashboard, for local testing.
- *   pnpm cli sample
  *   pnpm cli find --location "Austin, TX" [--limit 20]
  *   pnpm cli check
  *   pnpm cli report
@@ -24,15 +22,12 @@ async function main(): Promise<void> {
   const sql = await getDb();
 
   switch (positionals[0]) {
-    case "sample":
-      console.log(`Loaded ${await loadSampleData(sql)} sample restaurants.`);
-      return;
     case "find": {
       if (!values.location) throw new Error('Add --location "City, ST"');
       if (!NICHE_IDS.includes(values.niche as NicheId)) throw new Error(`--niche must be one of: ${NICHE_IDS.join(", ")}`);
       const t0 = Date.now();
       const r = await runSearch(sql, values.niche as NicheId, values.location, Number(values.limit));
-      console.log(`${r.area}: ${r.matched} matched, ${r.added} new leads (${((Date.now() - t0) / 1000).toFixed(0)}s).`);
+      console.log(`${r.area}: ${r.matched} matched, ${r.skipped} already known, ${r.added} new leads (${((Date.now() - t0) / 1000).toFixed(0)}s).`);
       return;
     }
     case "check": {
@@ -49,7 +44,7 @@ async function main(): Promise<void> {
       }
       return;
     default:
-      console.log("Commands: sample | find --location \"City, ST\" [--limit 20] | check | report");
+      console.log("Commands: find --location \"City, ST\" [--limit 20] | check | report");
   }
 }
 

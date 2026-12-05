@@ -50,9 +50,9 @@ export function RecheckButton({ id }: { id: string }) {
 }
 
 const THEMES = [
-  { id: "warm-local", label: "Warm local (cafés, bakeries, family restaurants)" },
-  { id: "bold-diner", label: "Bold diner (barbecue, pizza, tacos, burgers)" },
-  { id: "elegant-bistro", label: "Elegant bistro (bistros, wine bars, ramen)" },
+  { id: "warm-local", label: "Warm (soft colours, friendly)" },
+  { id: "bold-diner", label: "Bold (dark, strong, high contrast)" },
+  { id: "elegant-bistro", label: "Elegant (refined, serif type)" },
 ];
 
 function Field({ name, title, value, max, rows, hint }: { name: string; title: string; value: string; max: number; rows?: number; hint?: string }) {
@@ -102,14 +102,14 @@ export function CopyEditor({ id, site, copy }: { id: string; site: SiteConfig; c
       <Field name="heroSubtext" title="Text under the headline" value={site.heroSubtext} max={180} rows={2} />
       <Field name="aboutTitle" title="About title" value={site.aboutTitle} max={40} />
       <Field name="about" title="About text" value={site.about} max={700} rows={4} hint="Only write what's true about the business." />
-      <Field name="servicesTitle" title="Menu title" value={site.servicesTitle} max={40} />
+      <Field name="servicesTitle" title="Menu / services title" value={site.servicesTitle} max={40} />
       <Field
         name="services"
-        title="Menu items"
+        title="Menu items or services"
         value={menu}
         max={2000}
         rows={6}
-        hint='One per line. Add a description after a dash: "Burnt ends — Brisket point, smoked and sauced". Copy them from their real menu.'
+        hint='One per line. Add a description after a dash: "Burnt ends — Brisket point, smoked and sauced". Copy them from their real menu or services page.'
       />
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">

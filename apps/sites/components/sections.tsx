@@ -1,3 +1,4 @@
+import { nicheWords } from "@pixel-awning/shared/niches";
 import type { SiteConfig } from "@pixel-awning/shared/schema";
 import { directionsUrl, fullAddress } from "@/lib/data";
 import type { Theme } from "@/themes/types";
@@ -8,7 +9,7 @@ type P = { site: SiteConfig; theme: Theme };
 
 export function Header({ site, theme: t }: P) {
   const links = [
-    site.services.length > 0 && { href: "#menu", label: "Menu" },
+    site.services.length > 0 && { href: "#menu", label: nicheWords(site.niche).offer },
     { href: "#about", label: "About" },
     { href: "#visit", label: "Visit" },
     { href: "#contact", label: "Contact" },
@@ -203,7 +204,7 @@ export function Contact({ site, theme: t }: P) {
             Send a message
           </h2>
           <p className={`${t.lead} mt-6`}>
-            Questions about the menu, a large order or anything else? Send a note
+            {nicheWords(site.niche).contactAsk} Send a note
             {site.phone ? (
               <>
                 {" "}or call <a href={site.primaryCta.href} className="font-semibold underline underline-offset-4">{site.phone}</a>

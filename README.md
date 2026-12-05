@@ -36,7 +36,7 @@ pnpm dev             # http://localhost:3000/admin (no password locally)
 ```
 
 With no `DATABASE_URL`, data is stored in `data/pglite/`. There is also a CLI:
-`pnpm cli sample`, `pnpm cli find --location "Austin, TX"`, `pnpm cli check`, `pnpm cli report`.
+`pnpm cli find --location "Austin, TX"`, `pnpm cli check`, `pnpm cli report`.
 
 Checks: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`.
 

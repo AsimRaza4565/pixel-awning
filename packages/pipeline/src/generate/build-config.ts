@@ -5,8 +5,9 @@ import {
   type SiteConfig,
   type SiteConfigInput,
 } from "@pixel-awning/shared/schema";
+import { nicheTheme } from "@pixel-awning/shared/niches";
 import { paletteFor, themeFor } from "@pixel-awning/shared/themes";
-import { restaurantCopy } from "../copy/templates";
+import { businessCopy } from "../copy/templates";
 
 export interface BuildOptions {
   override?: CopyOverride;
@@ -17,7 +18,7 @@ export interface BuildOptions {
 export function buildSiteConfig(record: LeadRecord, opts: BuildOptions): SiteConfig {
   const { lead, enrichment, slug } = record;
   const email = lead.email ?? enrichment?.emails[0];
-  const copy = restaurantCopy(lead, enrichment, email);
+  const copy = businessCopy(lead, enrichment, email);
   const o = opts.override ?? {};
 
   const hours = lead.hours.length ? lead.hours : (enrichment?.hours ?? []);
@@ -37,7 +38,7 @@ export function buildSiteConfig(record: LeadRecord, opts: BuildOptions): SiteCon
   if (email) provenance.email = "source";
   for (const key of Object.keys(o)) provenance[key] = "copy";
 
-  const theme = o.theme ?? themeFor(lead.category);
+  const theme = o.theme ?? nicheTheme(lead.niche) ?? themeFor(lead.category);
 
   const input: SiteConfigInput = {
     slug,

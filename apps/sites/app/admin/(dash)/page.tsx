@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { getDb, leadCounts, listLeads, listSearches } from "@pixel-awning/shared/db";
 import { LEAD_STATUSES, type LeadStatus } from "@pixel-awning/shared/schema";
-import { btn, btnSecondary, card, ScoreBadge, STATUS_LABEL, StatusBadge } from "@/components/admin/ui";
+import { btn, card, ScoreBadge, STATUS_LABEL, StatusBadge } from "@/components/admin/ui";
 import { demoPath } from "@/lib/data";
-import { loadSampleAction } from "../actions";
 
 type Props = { searchParams: Promise<{ status?: string; search?: string }> };
 
@@ -24,16 +23,11 @@ export default async function LeadsPage({ searchParams }: Props) {
     return (
       <div className={`${card} mx-auto max-w-lg text-center`}>
         <h1 className="text-xl font-semibold">No leads yet</h1>
-        <p className="mt-2 text-neutral-600">Find real businesses in a US city, or load eight fictional restaurants to try things out.</p>
+        <p className="mt-2 text-neutral-600">Find real businesses in a US city to get started.</p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/admin/find" className={btn}>
             Find businesses
           </Link>
-          <form action={loadSampleAction}>
-            <button type="submit" className={btnSecondary}>
-              Load sample data
-            </button>
-          </form>
         </div>
       </div>
     );

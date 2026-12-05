@@ -10,7 +10,7 @@ export const maxDuration = 300;
 const Body = z.object({
   niche: z.enum(NICHE_IDS as [string, ...string[]]),
   location: z.string().trim().min(2).max(100),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 /** Start a search: find businesses in a city and store them as leads to check. */

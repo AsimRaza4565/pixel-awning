@@ -1,3 +1,4 @@
+import { nicheWords } from "@pixel-awning/shared/niches";
 import { ArrowIcon, PhoneIcon } from "@/components/icons";
 import { cormorant, manrope } from "@/lib/fonts";
 import type { Theme } from "./types";
@@ -66,7 +67,7 @@ export const elegantBistro: Theme = {
             </a>
             {site.services.length > 0 && (
               <a href="#menu" className={t.btnAlt}>
-                The menu <ArrowIcon />
+                {nicheWords(site.niche).seeOffer} <ArrowIcon />
               </a>
             )}
           </div>
@@ -108,7 +109,7 @@ export const elegantBistro: Theme = {
         <div className={`${t.container} max-w-3xl`}>
           <div className="border border-ink/15 p-2">
             <div className="border border-ink/15 px-6 py-14 text-center sm:px-14">
-              <p className={t.eyebrow}>Menu</p>
+              <p className={t.eyebrow}>{nicheWords(site.niche).offer}</p>
               <h2 id="menu-title" className={`${t.h2} mt-3`}>
                 {site.servicesTitle}
               </h2>

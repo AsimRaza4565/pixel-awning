@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isFoodNiche, nicheWords } from "@pixel-awning/shared/niches";
 import type { Enrichment, Lead } from "@pixel-awning/shared/schema";
 
 /**
@@ -42,21 +43,26 @@ export function telHref(phone: string): string {
   return `tel:${digits.startsWith("+") ? digits : `+1${digits.replace(/^1(?=\d{10}$)/, "")}`}`;
 }
 
-export function restaurantCopy(lead: Lead, e: Enrichment | undefined, email?: string): TemplateCopy {
+export function businessCopy(lead: Lead, e: Enrichment | undefined, email?: string): TemplateCopy {
   const { name, category, address } = lead;
   const { city, region, street } = address;
+  const food = isFoodNiche(lead.niche);
+  const words = nicheWords(lead.niche);
   const items = (e?.menuItems ?? []).map((m) => m.name);
 
-  const heroHeadline = pick(lead.id, [
-    `Your neighborhood ${category} in ${city}`,
-    `Find us at ${street}, ${city}`,
-    `See you soon at ${name}`,
-  ]);
+  const heroHeadline = pick(
+    lead.id,
+    food
+      ? [`Your neighborhood ${category} in ${city}`, `Find us at ${street}, ${city}`, `See you soon at ${name}`]
+      : [`Your local ${category} in ${city}`, `${cap(category)} in ${city}, ${region}`, `Find us at ${street}, ${city}`],
+  );
 
   const heroSubtext =
-    items.length >= 2
+    food && items.length >= 2
       ? `On the menu: ${listItems(items.slice(0, 3))}. Stop by ${street}${lead.phone ? ` or call ${lead.phone}` : ""}.`
-      : `Stop by ${street} in ${city}${lead.phone ? `, or call ${lead.phone}` : ""}.`;
+      : food
+        ? `Stop by ${street} in ${city}${lead.phone ? `, or call ${lead.phone}` : ""}.`
+        : `Visit us at ${street} in ${city}${lead.phone ? `, or call ${lead.phone}` : ""}.`;
 
   const about =
     e?.about ??
@@ -73,14 +79,14 @@ export function restaurantCopy(lead: Lead, e: Enrichment | undefined, email?: st
     tagline: clip(`${cap(category)} · ${city}, ${region}`, 80),
     heroHeadline: clip(heroHeadline, 70),
     heroSubtext: clip(heroSubtext, 180),
-    servicesTitle: "On the menu",
+    servicesTitle: words.offerTitle,
     aboutTitle: `About ${name}`.length <= 40 ? `About ${name}` : "About us",
     about: clip(about, 700),
     ctaLabel: clip(cta.label, 28),
     ctaHref: cta.href,
     seoTitle: clip(`${name} | ${cap(category)} in ${city}, ${region}`, 70),
     seoDescription: clip(
-      `${name} is a ${category} at ${street}, ${city}, ${region}. ${items.length ? "See the menu, opening hours and directions." : "See opening hours and directions."}`,
+      `${name} is a ${category} at ${street}, ${city}, ${region}. ${items.length ? `See the ${words.offer.toLowerCase()}, opening hours and directions.` : "See opening hours and directions."}`,
       160,
     ),
   };

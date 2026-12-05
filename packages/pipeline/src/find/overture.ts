@@ -12,7 +12,7 @@ declare global {
   var __pixelAwningOvertureRelease: { release: string; at: number } | undefined;
 }
 
-async function duck(): Promise<DuckDBConnection> {
+export async function duck(): Promise<DuckDBConnection> {
   globalThis.__pixelAwningDuck ??= (async () => {
     const { DuckDBInstance } = await import("@duckdb/node-api");
     const instance = await DuckDBInstance.create(":memory:");
@@ -29,7 +29,7 @@ async function duck(): Promise<DuckDBConnection> {
 }
 
 /** The newest Overture release, from its public catalog (cached for a day). */
-async function latestRelease(): Promise<string> {
+export async function latestRelease(): Promise<string> {
   const cached = globalThis.__pixelAwningOvertureRelease;
   if (cached && Date.now() - cached.at < 86_400_000) return cached.release;
   const res = await fetch("https://stac.overturemaps.org/catalog.json", { signal: AbortSignal.timeout(15_000) });
