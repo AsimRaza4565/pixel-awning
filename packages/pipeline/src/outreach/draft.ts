@@ -1,5 +1,5 @@
-import type { LeadRecord } from "@glowup/shared/db";
-import type { Settings } from "@glowup/shared/schema";
+import type { LeadRecord } from "@pixel-awning/shared/db";
+import type { Settings } from "@pixel-awning/shared/schema";
 
 export interface EmailDraft {
   to?: string;

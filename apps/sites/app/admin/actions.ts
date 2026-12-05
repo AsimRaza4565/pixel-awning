@@ -3,10 +3,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getDb, getLead, saveSettings, setStatus, suppress } from "@glowup/shared/db";
-import { CopyOverrideSchema, LeadStatusSchema, SettingsSchema, THEME_IDS } from "@glowup/shared/schema";
-import { updateCopy } from "@glowup/pipeline/process";
-import { loadSampleData } from "@glowup/pipeline/sample";
+import { getDb, getLead, saveSettings, setStatus, suppress } from "@pixel-awning/shared/db";
+import { CopyOverrideSchema, LeadStatusSchema, SettingsSchema, THEME_IDS } from "@pixel-awning/shared/schema";
+import { updateCopy } from "@pixel-awning/pipeline/process";
+import { loadSampleData } from "@pixel-awning/pipeline/sample";
 import { requireAdmin, safeEqual, SESSION_COOKIE, sessionToken } from "@/lib/auth";
 
 export interface FormState {

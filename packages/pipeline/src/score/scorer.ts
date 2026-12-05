@@ -1,5 +1,5 @@
-import type { ScoreReason } from "@glowup/shared/db";
-import type { Lead, SiteSignals } from "@glowup/shared/schema";
+import type { ScoreReason } from "@pixel-awning/shared/db";
+import type { Lead, SiteSignals } from "@pixel-awning/shared/schema";
 
 export interface ScoreResult {
   score: number;

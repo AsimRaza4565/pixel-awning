@@ -1,4 +1,4 @@
-import type { Enrichment, SiteSignals } from "@glowup/shared/schema";
+import type { Enrichment, SiteSignals } from "@pixel-awning/shared/schema";
 import { fetchText, isTlsError, parseRobots, robotsAllows, sleep, type FetchedPage } from "../http";
 import { analyzeHtml, type PageFindings } from "./analyze";
 import { pageSpeed } from "./pagespeed";

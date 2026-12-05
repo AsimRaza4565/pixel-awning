@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, pendingLeadIds } from "@glowup/shared/db";
-import { NICHE_IDS } from "@glowup/shared/niches";
-import { runSearch } from "@glowup/pipeline/find";
+import { getDb, pendingLeadIds } from "@pixel-awning/shared/db";
+import { NICHE_IDS } from "@pixel-awning/shared/niches";
+import { runSearch } from "@pixel-awning/pipeline/find";
 import { isAdminRequest } from "@/lib/auth";
 
 export const maxDuration = 300;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Lead, SiteSignals } from "@glowup/shared/schema";
+import type { Lead, SiteSignals } from "@pixel-awning/shared/schema";
 import { scoreLead } from "../src/score/scorer";
 
 const lead: Lead = {

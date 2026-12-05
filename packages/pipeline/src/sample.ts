@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { getLead, insertLeads, type Sql } from "@glowup/shared/db";
-import { EnrichmentSchema, LeadSchema } from "@glowup/shared/schema";
-import { previewSlug } from "@glowup/shared/slug";
+import { getLead, insertLeads, type Sql } from "@pixel-awning/shared/db";
+import { EnrichmentSchema, LeadSchema } from "@pixel-awning/shared/schema";
+import { previewSlug } from "@pixel-awning/shared/slug";
 import fixtures from "../fixtures/restaurants.json";
 import { finishLead } from "./process";
 

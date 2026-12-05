@@ -1,5 +1,5 @@
-import { getDb, listSearches } from "@glowup/shared/db";
-import { NICHES, NICHE_IDS } from "@glowup/shared/niches";
+import { getDb, listSearches } from "@pixel-awning/shared/db";
+import { NICHES, NICHE_IDS } from "@pixel-awning/shared/niches";
 import { FindRunner } from "@/components/admin/FindRunner";
 
 export default async function FindPage() {

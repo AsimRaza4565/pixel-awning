@@ -82,16 +82,16 @@ const MIGRATIONS: string[][] = [
 ];
 
 declare global {
-  var __glowupSql: Promise<Sql> | undefined;
+  var __pixelAwningSql: Promise<Sql> | undefined;
 }
 
 /** The shared connection, created and migrated on first use. */
 export function getDb(): Promise<Sql> {
-  globalThis.__glowupSql ??= connect().catch((err) => {
-    globalThis.__glowupSql = undefined;
+  globalThis.__pixelAwningSql ??= connect().catch((err) => {
+    globalThis.__pixelAwningSql = undefined;
     throw err;
   });
-  return globalThis.__glowupSql;
+  return globalThis.__pixelAwningSql;
 }
 
 async function connect(): Promise<Sql> {

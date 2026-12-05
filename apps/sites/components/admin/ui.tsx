@@ -1,4 +1,4 @@
-import type { LeadStatus } from "@glowup/shared/schema";
+import type { LeadStatus } from "@pixel-awning/shared/schema";
 
 export const btn =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50";

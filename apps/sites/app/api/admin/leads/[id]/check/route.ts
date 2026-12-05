@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@glowup/shared/db";
-import { processLead } from "@glowup/pipeline/process";
+import { getDb } from "@pixel-awning/shared/db";
+import { processLead } from "@pixel-awning/pipeline/process";
 import { isAdminRequest } from "@/lib/auth";
 
 export const maxDuration = 300;

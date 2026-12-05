@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import { getDb, listLeads, pendingLeadIds } from "@glowup/shared/db";
-import { NICHE_IDS, type NicheId } from "@glowup/shared/niches";
+import { getDb, listLeads, pendingLeadIds } from "@pixel-awning/shared/db";
+import { NICHE_IDS, type NicheId } from "@pixel-awning/shared/niches";
 import { runSearch } from "./find";
 import { processLead } from "./process";
 import { loadSampleData } from "./sample";

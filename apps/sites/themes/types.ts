@@ -1,4 +1,4 @@
-import type { SiteConfig, ThemeId } from "@glowup/shared/schema";
+import type { SiteConfig, ThemeId } from "@pixel-awning/shared/schema";
 import type { ComponentType } from "react";
 
 /** Class names a theme gives the shared sections, plus its own hero and menu. */

@@ -18,6 +18,6 @@ export function slugify(text: string): string {
  * lead id, so one prospect can't find another's demo by editing the URL.
  */
 export function previewSlug(name: string, leadId: string): string {
-  const hash = createHash("sha256").update(`glowup:${leadId}`).digest("hex").slice(0, 6);
+  const hash = createHash("sha256").update(`pixel-awning:${leadId}`).digest("hex").slice(0, 6);
   return `${slugify(name) || "business"}-${hash}`;
 }

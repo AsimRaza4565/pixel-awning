@@ -1,5 +1,5 @@
 import type { DuckDBConnection } from "@duckdb/node-api";
-import type { Lead } from "@glowup/shared/schema";
+import type { Lead } from "@pixel-awning/shared/schema";
 import type { Area } from "./geocode";
 
 /**
@@ -8,12 +8,12 @@ import type { Area } from "./geocode";
  */
 
 declare global {
-  var __glowupDuck: Promise<DuckDBConnection> | undefined;
-  var __glowupOvertureRelease: { release: string; at: number } | undefined;
+  var __pixelAwningDuck: Promise<DuckDBConnection> | undefined;
+  var __pixelAwningOvertureRelease: { release: string; at: number } | undefined;
 }
 
 async function duck(): Promise<DuckDBConnection> {
-  globalThis.__glowupDuck ??= (async () => {
+  globalThis.__pixelAwningDuck ??= (async () => {
     const { DuckDBInstance } = await import("@duckdb/node-api");
     const instance = await DuckDBInstance.create(":memory:");
     const c = await instance.connect();
@@ -22,21 +22,21 @@ async function duck(): Promise<DuckDBConnection> {
     await c.run("INSTALL httpfs; LOAD httpfs; SET s3_region = 'us-west-2'; SET memory_limit = '1GB';");
     return c;
   })().catch((err) => {
-    globalThis.__glowupDuck = undefined;
+    globalThis.__pixelAwningDuck = undefined;
     throw err;
   });
-  return globalThis.__glowupDuck;
+  return globalThis.__pixelAwningDuck;
 }
 
 /** The newest Overture release, from its public catalog (cached for a day). */
 async function latestRelease(): Promise<string> {
-  const cached = globalThis.__glowupOvertureRelease;
+  const cached = globalThis.__pixelAwningOvertureRelease;
   if (cached && Date.now() - cached.at < 86_400_000) return cached.release;
   const res = await fetch("https://stac.overturemaps.org/catalog.json", { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Overture catalog returned ${res.status}`);
   const { latest } = (await res.json()) as { latest?: string };
   if (!latest || !/^\d{4}-\d{2}-\d{2}\.\d+$/.test(latest)) throw new Error("Overture catalog has no latest release");
-  globalThis.__glowupOvertureRelease = { release: latest, at: Date.now() };
+  globalThis.__pixelAwningOvertureRelease = { release: latest, at: Date.now() };
   return latest;
 }
 

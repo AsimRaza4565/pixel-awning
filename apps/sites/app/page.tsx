@@ -1,4 +1,4 @@
-import { getDb, getSettings } from "@glowup/shared/db";
+import { getDb, getSettings } from "@pixel-awning/shared/db";
 
 export const dynamic = "force-dynamic";
 

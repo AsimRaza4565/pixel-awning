@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, pendingLeadIds } from "@glowup/shared/db";
+import { getDb, pendingLeadIds } from "@pixel-awning/shared/db";
 import { isAdminRequest } from "@/lib/auth";
 
 /** Leads whose websites haven't been checked yet, optionally for one search. */

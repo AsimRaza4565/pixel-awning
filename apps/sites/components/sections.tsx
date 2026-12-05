@@ -1,4 +1,4 @@
-import type { SiteConfig } from "@glowup/shared/schema";
+import type { SiteConfig } from "@pixel-awning/shared/schema";
 import { directionsUrl, fullAddress } from "@/lib/data";
 import type { Theme } from "@/themes/types";
 import { DemoForm } from "./DemoForm";

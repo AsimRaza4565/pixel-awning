@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { LeadRecord } from "@glowup/shared/db";
-import { EnrichmentSchema, LeadSchema, SiteConfigSchema } from "@glowup/shared/schema";
-import { previewSlug } from "@glowup/shared/slug";
+import type { LeadRecord } from "@pixel-awning/shared/db";
+import { EnrichmentSchema, LeadSchema, SiteConfigSchema } from "@pixel-awning/shared/schema";
+import { previewSlug } from "@pixel-awning/shared/slug";
 import { buildSiteConfig } from "../src/generate/build-config";
 
 const fixtures = JSON.parse(readFileSync(new URL("../fixtures/restaurants.json", import.meta.url), "utf8")) as Array<{

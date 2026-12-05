@@ -1,4 +1,4 @@
-import { getDb, getSettings } from "@glowup/shared/db";
+import { getDb, getSettings } from "@pixel-awning/shared/db";
 import { SettingsForm } from "@/components/admin/LeadTools";
 import { card } from "@/components/admin/ui";
 import { loadSampleAction } from "../../actions";

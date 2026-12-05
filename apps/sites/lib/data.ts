@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
-import { getDb, getLead, getSettings } from "@glowup/shared/db";
-import type { SiteConfig } from "@glowup/shared/schema";
+import { getDb, getLead, getSettings } from "@pixel-awning/shared/db";
+import type { SiteConfig } from "@pixel-awning/shared/schema";
 
 /** A demo's config, or null if there is none or the business asked not to be contacted. */
 export async function getDemo(slug: string): Promise<{ site: SiteConfig; studioName: string } | null> {

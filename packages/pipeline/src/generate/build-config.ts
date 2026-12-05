@@ -1,11 +1,11 @@
-import type { LeadRecord } from "@glowup/shared/db";
+import type { LeadRecord } from "@pixel-awning/shared/db";
 import {
   SiteConfigSchema,
   type CopyOverride,
   type SiteConfig,
   type SiteConfigInput,
-} from "@glowup/shared/schema";
-import { paletteFor, themeFor } from "@glowup/shared/themes";
+} from "@pixel-awning/shared/schema";
+import { paletteFor, themeFor } from "@pixel-awning/shared/themes";
 import { restaurantCopy } from "../copy/templates";
 
 export interface BuildOptions {

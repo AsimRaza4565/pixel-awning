@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { getDb, leadCounts, listLeads, listSearches } from "@glowup/shared/db";
-import { LEAD_STATUSES, type LeadStatus } from "@glowup/shared/schema";
+import { getDb, leadCounts, listLeads, listSearches } from "@pixel-awning/shared/db";
+import { LEAD_STATUSES, type LeadStatus } from "@pixel-awning/shared/schema";
 import { btn, btnSecondary, card, ScoreBadge, STATUS_LABEL, StatusBadge } from "@/components/admin/ui";
 import { demoPath } from "@/lib/data";
 import { loadSampleAction } from "../actions";

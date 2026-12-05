@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDb, getLead, getSettings } from "@glowup/shared/db";
-import type { LeadStatus } from "@glowup/shared/schema";
-import { buildDraft, gmailComposeUrl } from "@glowup/pipeline/outreach";
+import { getDb, getLead, getSettings } from "@pixel-awning/shared/db";
+import type { LeadStatus } from "@pixel-awning/shared/schema";
+import { buildDraft, gmailComposeUrl } from "@pixel-awning/pipeline/outreach";
 import { CopyButton, CopyEditor, RecheckButton } from "@/components/admin/LeadTools";
 import { btn, btnSecondary, card, ScoreBadge, STATUS_LABEL, StatusBadge } from "@/components/admin/ui";
 import { demoPath, siteOrigin } from "@/lib/data";

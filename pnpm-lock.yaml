@@ -20,10 +20,10 @@ importers:
 
   apps/sites:
     dependencies:
-      '@glowup/pipeline':
+      '@pixel-awning/pipeline':
         specifier: workspace:*
         version: link:../../packages/pipeline
-      '@glowup/shared':
+      '@pixel-awning/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       next:
@@ -63,7 +63,7 @@ importers:
       '@duckdb/node-api':
         specifier: 2.0.1-r.1
         version: 2.0.1-r.1
-      '@glowup/shared':
+      '@pixel-awning/shared':
         specifier: workspace:*
         version: link:../shared
       zod:

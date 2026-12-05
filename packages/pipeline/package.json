@@ -1,5 +1,5 @@
 {
-  "name": "@glowup/pipeline",
+  "name": "@pixel-awning/pipeline",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
-    "@glowup/shared": "workspace:*",
+    "@pixel-awning/shared": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

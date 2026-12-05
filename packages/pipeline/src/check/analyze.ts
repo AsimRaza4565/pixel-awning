@@ -1,5 +1,5 @@
-import { luminance, normaliseHex } from "@glowup/shared/color";
-import type { HoursRow } from "@glowup/shared/schema";
+import { luminance, normaliseHex } from "@pixel-awning/shared/color";
+import type { HoursRow } from "@pixel-awning/shared/schema";
 
 /** What a business's homepage HTML tells us. Pure: no network. */
 export interface PageFindings {

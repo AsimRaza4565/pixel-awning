@@ -1,5 +1,5 @@
 {
-  "name": "glowup",
+  "name": "pixel-awning",
   "private": true,
   "type": "module",
   "engines": {
@@ -7,9 +7,9 @@
   },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
-    "dev": "pnpm --filter @glowup/sites dev",
-    "build": "pnpm --filter @glowup/sites build",
-    "cli": "pnpm --filter @glowup/pipeline cli",
+    "dev": "pnpm --filter @pixel-awning/sites dev",
+    "build": "pnpm --filter @pixel-awning/sites build",
+    "cli": "pnpm --filter @pixel-awning/pipeline cli",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "vitest run"

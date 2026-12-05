@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Enrichment, Lead } from "@glowup/shared/schema";
+import type { Enrichment, Lead } from "@pixel-awning/shared/schema";
 
 /**
  * Template copy built only from retrieved facts. Lines that aren't facts are neutral

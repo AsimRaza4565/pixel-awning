@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getDb, getSettings } from "@glowup/shared/db";
+import { getDb, getSettings } from "@pixel-awning/shared/db";
 import { authDisabled, requireAdmin } from "@/lib/auth";
 import { logout } from "../actions";
 

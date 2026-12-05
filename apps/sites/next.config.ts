@@ -10,7 +10,7 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
-  transpilePackages: ["@glowup/shared", "@glowup/pipeline"],
+  transpilePackages: ["@pixel-awning/shared", "@pixel-awning/pipeline"],
   // Native and WebAssembly packages are loaded from node_modules at runtime, not bundled.
   serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings", "@electric-sql/pglite"],
   async headers() {

@@ -1,5 +1,5 @@
-import { getLead, saveCheck, saveSite, type LeadRecord, type Sql } from "@glowup/shared/db";
-import type { CopyOverride, Enrichment, SiteSignals } from "@glowup/shared/schema";
+import { getLead, saveCheck, saveSite, type LeadRecord, type Sql } from "@pixel-awning/shared/db";
+import type { CopyOverride, Enrichment, SiteSignals } from "@pixel-awning/shared/schema";
 import { checkWebsite } from "./check";
 import { buildSiteConfig } from "./generate/build-config";
 import { scoreLead } from "./score/scorer";

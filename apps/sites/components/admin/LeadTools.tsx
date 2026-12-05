@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
-import type { CopyOverride, SiteConfig } from "@glowup/shared/schema";
+import type { CopyOverride, SiteConfig } from "@pixel-awning/shared/schema";
 import { saveCopyAction, saveSettingsAction, type FormState } from "@/app/admin/actions";
 import { btn, btnSecondary, input, label } from "./ui";
 

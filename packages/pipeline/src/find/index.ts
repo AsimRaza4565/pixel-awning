@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { createSearch, finishSearch, insertLeads, isSuppressed, type Sql } from "@glowup/shared/db";
-import { NICHES, type NicheId } from "@glowup/shared/niches";
-import type { Lead } from "@glowup/shared/schema";
-import { previewSlug } from "@glowup/shared/slug";
+import { createSearch, finishSearch, insertLeads, isSuppressed, type Sql } from "@pixel-awning/shared/db";
+import { NICHES, type NicheId } from "@pixel-awning/shared/niches";
+import type { Lead } from "@pixel-awning/shared/schema";
+import { previewSlug } from "@pixel-awning/shared/slug";
 import { geocodeCity } from "./geocode";
 import { findPlaces, placeToLead } from "./overture";
 
