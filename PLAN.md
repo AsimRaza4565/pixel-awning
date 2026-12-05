@@ -1,42 +1,32 @@
 # Plan
 
-A pipeline that finds US small businesses with weak websites, builds each one a
-demo redesign, and drafts an outreach email for a person to review and send.
-
 ## Flow
 
 ```
-find ──> score ──> enrich ──> generate ──> build:sites ──> deploy ──> outreach ──> status
-(leads)  (0–100)   (their site) (SiteConfig)  (static HTML)  (Cloudflare) (drafts)    (pipeline)
+Find (dashboard) ──> Overture Maps search ──> leads (Postgres)
+   └─> browser queue: one request per lead ──> check website ──> score ──> build demo
+Lead page ──> edit demo copy ──> email draft ──> Open in Gmail (you send) ──> status
 ```
-
-Each stage is a CLI command, reads and writes `data/leads.db`, and can be re-run.
 
 ## Layout
 
 ```
-apps/sites/                 Next.js (App Router, static export): renders every demo
-  app/page.tsx              index of demos (shown only in dev)
-  app/[slug]/page.tsx       one demo, from data/sites/{slug}.json
-  app/[slug]/opengraph-image.tsx
-  components/sections/      Hero, Menu, About, Visit, Contact, Footer, ...
-  themes/                   one file per theme
-packages/shared/            Zod schemas, theme map, colour helpers, DB access
-packages/pipeline/          CLI: find, score, enrich, generate, outreach, report, status
-  fixtures/                 fictional businesses for --mock mode
-data/leads.db               SQLite (Node's built-in node:sqlite)
-data/sites/{slug}.json      one SiteConfig per lead
-data/copy/{slug}.json       optional hand- or Claude-written copy that overrides templates
-outreach/                   email drafts (never sent automatically)
-exports/{slug}/             standalone site for a paying client
+apps/sites/                    Next.js 16 app, deployed to Vercel
+  app/d/[slug]/                public demo pages (+ link-preview image)
+  app/admin/login/             password login
+  app/admin/(dash)/            leads, lead detail, find, settings
+  app/api/admin/               searches, pending, leads/[id]/check
+  proxy.ts                     guards /admin and /api/admin
+  themes/, components/         demo themes and sections
+packages/shared/               Zod schemas, themes, colours, niches, Postgres access
+packages/pipeline/             find (Overture via DuckDB), check, score, copy, outreach, CLI
 ```
 
 ## Milestones
 
-1. **Demos visible**: shared schema and DB, restaurant fixtures, sites app with three
-   restaurant themes, `generate` from templates, `pnpm all --mock` then `pnpm dev`.
-2. **Real leads**: `find` from Overture Maps, `score` (site checks + PageSpeed), `enrich`
-   (fetch the business's own homepage politely).
-3. **Outreach**: drafts, batch CSV, suppression list, `status`, `report`.
-4. **Ship**: Cloudflare Pages deploy, `export` for paying clients, `audit:facts`.
-5. **More niches**: themes for trades, salons, clinics.
+1. Demos visible from fixtures. **Done.**
+2. Real leads and dashboard on Vercel with Neon. **Built; Vercel run untested.**
+3. Verify Overture search time on Vercel; fall back to a scheduled GitHub Action if it
+   doesn't fit in 300 s.
+4. Export a demo as a standalone site for a paying client.
+5. More niches: themes for trades, salons, clinics.

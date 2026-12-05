@@ -1,78 +1,62 @@
 import { parseArgs } from "node:util";
-import { openDb } from "@glowup/shared/db";
-import { find } from "./commands/find";
-import { generate } from "./commands/generate";
-import { report } from "./commands/report";
-import { score } from "./commands/score";
-import { status } from "./commands/status";
+import { getDb, listLeads, pendingLeadIds } from "@glowup/shared/db";
+import { NICHE_IDS, type NicheId } from "@glowup/shared/niches";
+import { runSearch } from "./find";
+import { processLead } from "./process";
+import { loadSampleData } from "./sample";
 
-const HELP = `glowup pipeline
-
-  pnpm find      [--mock] [--niche restaurant] [--location "Austin, TX"] [--limit 50]
-  pnpm score     [--slug <slug>]
-  pnpm generate  [--min-score 60]
-  pnpm status    <slug> <found|demo_built|drafted|contacted|replied|won|lost|suppressed> [--note "..."]
-  pnpm report
-  pnpm all       [--mock] [--niche ...] [--location ...] [--min-score 60]
-`;
-
-function main(): void {
+/**
+ * Command-line access to the same steps as the dashboard, for local testing.
+ *   pnpm cli sample
+ *   pnpm cli find --location "Austin, TX" [--limit 20]
+ *   pnpm cli check
+ *   pnpm cli report
+ */
+async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      mock: { type: "boolean", default: false },
-      niche: { type: "string", default: "restaurant" },
       location: { type: "string" },
-      limit: { type: "string", default: "50" },
-      slug: { type: "string" },
-      "min-score": { type: "string" },
-      note: { type: "string" },
-      help: { type: "boolean", short: "h", default: false },
+      niche: { type: "string", default: "restaurant" },
+      limit: { type: "string", default: "20" },
     },
   });
+  const sql = await getDb();
 
-  const [command, ...rest] = positionals;
-  if (!command || values.help) {
-    console.log(HELP);
-    return;
-  }
-
-  const minScore = Number(values["min-score"] ?? 0);
-  const limit = Number(values.limit);
-  if (Number.isNaN(minScore) || Number.isNaN(limit)) throw new Error("--min-score and --limit take numbers.");
-  const findOpts = { mock: values.mock, niche: values.niche, location: values.location, limit };
-
-  const db = openDb();
-  try {
-    switch (command) {
-      case "find":
-        return find(db, findOpts);
-      case "score":
-        return score(db, { slug: values.slug });
-      case "generate":
-        return generate(db, { minScore });
-      case "status":
-        return status(db, rest[0], rest[1], values.note);
-      case "report":
-        return report(db);
-      case "all":
-        find(db, findOpts);
-        score(db, {});
-        generate(db, { minScore });
-        report(db);
-        console.log("Next: pnpm dev, then open http://localhost:3000");
-        return;
-      default:
-        throw new Error(`Unknown command "${command}".\n\n${HELP}`);
+  switch (positionals[0]) {
+    case "sample":
+      console.log(`Loaded ${await loadSampleData(sql)} sample restaurants.`);
+      return;
+    case "find": {
+      if (!values.location) throw new Error('Add --location "City, ST"');
+      if (!NICHE_IDS.includes(values.niche as NicheId)) throw new Error(`--niche must be one of: ${NICHE_IDS.join(", ")}`);
+      const t0 = Date.now();
+      const r = await runSearch(sql, values.niche as NicheId, values.location, Number(values.limit));
+      console.log(`${r.area}: ${r.matched} matched, ${r.added} new leads (${((Date.now() - t0) / 1000).toFixed(0)}s).`);
+      return;
     }
-  } finally {
-    db.close();
+    case "check": {
+      const ids = await pendingLeadIds(sql);
+      for (const [i, id] of ids.entries()) {
+        const r = await processLead(sql, id);
+        console.log(`${i + 1}/${ids.length} ${r.lead.name}: ${r.checkState === "done" ? `score ${r.score}` : r.checkError}`);
+      }
+      return;
+    }
+    case "report":
+      for (const r of await listLeads(sql)) {
+        console.log(`${String(r.score ?? "–").padStart(3)}  ${r.status.padEnd(10)} ${r.lead.name} (${r.lead.address.city}) ${r.lead.email ?? r.enrichment?.emails[0] ?? ""}`);
+      }
+      return;
+    default:
+      console.log("Commands: sample | find --location \"City, ST\" [--limit 20] | check | report");
   }
 }
 
-try {
-  main();
-} catch (err) {
-  console.error(`\n${(err as Error).message}\n`);
-  process.exitCode = 1;
-}
+main().then(
+  () => process.exit(0),
+  (err) => {
+    console.error(`\n${(err as Error).message}\n`);
+    process.exit(1);
+  },
+);

@@ -1,5 +1,5 @@
 import type { SiteConfig } from "@glowup/shared/schema";
-import { directionsUrl, fullAddress } from "@/lib/sites";
+import { directionsUrl, fullAddress } from "@/lib/data";
 import type { Theme } from "@/themes/types";
 import { DemoForm } from "./DemoForm";
 import { ArrowIcon, ClockIcon, MailIcon, PhoneIcon, PinIcon, StarIcon } from "./icons";
@@ -218,7 +218,7 @@ export function Contact({ site, theme: t }: P) {
   );
 }
 
-export function Footer({ site, theme: t }: P) {
+export function Footer({ site, theme: t, studio }: P & { studio: string }) {
   return (
     <footer className={`${t.section} !pb-28 !pt-14 md:!pb-12`}>
       <div className={`${t.container} flex flex-col gap-8 border-t ${t.rule} pt-10 md:flex-row md:justify-between`}>
@@ -237,7 +237,7 @@ export function Footer({ site, theme: t }: P) {
               {h.days}: {h.time}
             </p>
           ))}
-          <p className="mt-4">Website concept by {site.concept.studioName}</p>
+          <p className="mt-4">Website concept by {studio}</p>
         </div>
       </div>
     </footer>

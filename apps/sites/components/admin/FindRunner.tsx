@@ -1,0 +1,227 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { btn, btnSecondary, card, input, label } from "./ui";
+
+interface Niche {
+  id: string;
+  label: string;
+}
+
+interface Checked {
+  id: string;
+  name: string;
+  score: number | null;
+  state: string;
+  error: string | null;
+  hasEmail: boolean;
+}
+
+interface PendingSearch {
+  id: string;
+  location: string;
+  pending: number;
+}
+
+type Phase = "idle" | "searching" | "checking" | "done" | "stopped";
+
+const CONCURRENCY = 3;
+
+async function postJson<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+  return data;
+}
+
+/**
+ * Runs a search, then checks each found website from the browser, a few at a time.
+ * Each check is its own short server request, so no single request outlives Vercel's
+ * time limit. Closing the tab pauses the work; "Continue" picks it up again.
+ */
+export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished: PendingSearch[] }) {
+  const router = useRouter();
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [message, setMessage] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [searchId, setSearchId] = useState<string>();
+  const [total, setTotal] = useState(0);
+  const [results, setResults] = useState<Checked[]>([]);
+  const stop = useRef(false);
+
+  async function checkAll(ids: string[], id: string) {
+    setSearchId(id);
+    setTotal(ids.length);
+    setResults([]);
+    setPhase("checking");
+    stop.current = false;
+    const queue = [...ids];
+    const worker = async () => {
+      while (queue.length && !stop.current) {
+        const leadId = queue.shift()!;
+        try {
+          const r = await postJson<Checked>(`/api/admin/leads/${encodeURIComponent(leadId)}/check`);
+          setResults((prev) => [...prev, r]);
+        } catch (err) {
+          setResults((prev) => [...prev, { id: leadId, name: leadId, score: null, state: "error", error: (err as Error).message, hasEmail: false }]);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    setPhase(stop.current ? "stopped" : "done");
+    router.refresh();
+  }
+
+  async function onSearch(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setError(undefined);
+    setPhase("searching");
+    setMessage("Looking up the city and searching Overture Maps. This can take a minute or two…");
+    try {
+      const r = await postJson<{ searchId: string; area: string; added: number; matched: number; pending: string[] }>("/api/admin/searches", {
+        niche: form.get("niche"),
+        location: form.get("location"),
+        limit: form.get("limit"),
+      });
+      setMessage(`${r.area}: ${r.added} new businesses found${r.matched > r.added ? ` (${r.matched - r.added} were already in your list)` : ""}.`);
+      if (!r.pending.length) {
+        setPhase("done");
+        router.refresh();
+        return;
+      }
+      await checkAll(r.pending, r.searchId);
+    } catch (err) {
+      setError((err as Error).message);
+      setPhase("idle");
+    }
+  }
+
+  async function resume(s: PendingSearch) {
+    setError(undefined);
+    setMessage(`Continuing ${s.location}…`);
+    const res = await fetch(`/api/admin/pending?search=${encodeURIComponent(s.id)}`);
+    const { pending } = (await res.json()) as { pending: string[] };
+    await checkAll(pending, s.id);
+  }
+
+  const busy = phase === "searching" || phase === "checking";
+  const done = results.length;
+  const withEmail = results.filter((r) => r.hasEmail && r.state === "done").length;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      <form onSubmit={onSearch} className={`${card} flex flex-col gap-4`}>
+        <div>
+          <label htmlFor="niche" className={label}>
+            Type of business
+          </label>
+          <select id="niche" name="niche" className={input} disabled={busy}>
+            {niches.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="location" className={label}>
+            US city
+          </label>
+          <input id="location" name="location" required placeholder="Austin, TX" className={input} disabled={busy} />
+        </div>
+        <div>
+          <label htmlFor="limit" className={label}>
+            How many
+          </label>
+          <select id="limit" name="limit" defaultValue="25" className={input} disabled={busy}>
+            {[10, 25, 50].map((n) => (
+              <option key={n} value={n}>
+                {n} businesses
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className={btn} disabled={busy}>
+          {phase === "searching" ? "Searching…" : "Find businesses"}
+        </button>
+        <p className="text-xs text-neutral-500">
+          Only independent businesses with a website are kept; chains are left out. After the search, each website is checked one by one. Keep
+          this tab open until it finishes.
+        </p>
+
+        {unfinished.length > 0 && !busy && (
+          <div className="border-t border-neutral-200 pt-4">
+            <p className="text-sm font-medium">Unfinished checks</p>
+            <ul className="mt-2 flex flex-col gap-2">
+              {unfinished.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    {s.location} · {s.pending} left
+                  </span>
+                  <button type="button" onClick={() => resume(s)} className={btnSecondary}>
+                    Continue
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </form>
+
+      <section aria-live="polite" className={card}>
+        <h2 className="font-semibold">Progress</h2>
+        {error && (
+          <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            {error}
+          </p>
+        )}
+        {message && <p className="mt-3 text-sm text-neutral-600">{message}</p>}
+        {phase === "idle" && !message && !error && <p className="mt-3 text-sm text-neutral-500">Start a search to see results here.</p>}
+
+        {(phase === "checking" || phase === "done" || phase === "stopped") && total > 0 && (
+          <>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-neutral-100">
+              <div className="h-full rounded-full bg-neutral-900 transition-all" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-sm text-neutral-600">
+              <span>
+                {done} of {total} websites checked · {withEmail} with an email
+              </span>
+              {phase === "checking" && (
+                <button type="button" onClick={() => (stop.current = true)} className="text-neutral-500 underline hover:text-neutral-900">
+                  Pause
+                </button>
+              )}
+            </div>
+            <ul className="mt-4 max-h-96 divide-y divide-neutral-100 overflow-y-auto text-sm">
+              {[...results].reverse().map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="truncate">{r.name}</span>
+                  <span className={r.state === "error" ? "text-red-700" : "tabular-nums text-neutral-600"}>
+                    {r.state === "error" ? "check failed" : `score ${r.score ?? "–"}${r.hasEmail ? "" : " · no email"}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {(phase === "done" || phase === "stopped") && (
+          <div className="mt-5 flex gap-3">
+            <Link href={searchId ? `/admin?search=${searchId}` : "/admin"} className={btn}>
+              See leads
+            </Link>
+            {phase === "stopped" && <span className="self-center text-sm text-neutral-500">Paused. Use Continue to finish later.</span>}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

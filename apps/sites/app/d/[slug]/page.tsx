@@ -3,31 +3,29 @@ import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { ConceptBanner } from "@/components/ConceptBanner";
 import { About, CallBand, Contact, Footer, Header, Rating, StickyCall, Visit } from "@/components/sections";
-import { getSite, siteParams } from "@/lib/sites";
+import { getDemo } from "@/lib/data";
 import { THEMES } from "@/themes";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return siteParams();
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const site = getSite((await params).slug);
-  if (!site) return {};
+  const demo = await getDemo((await params).slug);
+  if (!demo) return { title: "Not found" };
+  const { seo } = demo.site;
   return {
-    title: site.seo.title,
-    description: site.seo.description,
-    openGraph: { title: site.seo.title, description: site.seo.description, type: "website" },
+    title: seo.title,
+    description: seo.description,
+    openGraph: { title: seo.title, description: seo.description, type: "website" },
     robots: { index: false, follow: false },
   };
 }
 
 export default async function DemoPage({ params }: Props) {
-  const site = getSite((await params).slug);
-  if (!site) notFound();
+  const demo = await getDemo((await params).slug);
+  if (!demo) notFound();
+  const { site, studioName } = demo;
   const theme = THEMES[site.theme];
   const p = site.palette;
 
@@ -51,7 +49,7 @@ export default async function DemoPage({ params }: Props) {
       >
         Skip to content
       </a>
-      <ConceptBanner business={site.businessName} studio={site.concept.studioName} />
+      <ConceptBanner business={site.businessName} studio={studioName} />
       <Header site={site} theme={theme} />
       <main id="main">
         <theme.Hero site={site} theme={theme} />
@@ -62,7 +60,7 @@ export default async function DemoPage({ params }: Props) {
         <CallBand site={site} theme={theme} />
         <Contact site={site} theme={theme} />
       </main>
-      <Footer site={site} theme={theme} />
+      <Footer site={site} theme={theme} studio={studioName} />
       <StickyCall site={site} />
     </div>
   );

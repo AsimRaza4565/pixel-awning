@@ -16,7 +16,8 @@ export function scoreLead(lead: Lead, s: SiteSignals, year = new Date().getFullY
   }
 
   const reasons: ScoreReason[] = [];
-  const add = (points: number, reason: string) => reasons.push({ points, reason });
+  const add = (points: number, reason: string, bonus = false) =>
+    reasons.push(bonus ? { points, reason, bonus } : { points, reason });
 
   if (s.reachable === false) add(40, "website didn't load when I tried it");
   else if (s.sslError) add(40, "website shows a security warning in the browser");
@@ -33,7 +34,7 @@ export function scoreLead(lead: Lead, s: SiteSignals, year = new Date().getFullY
 
   // Busy, well-reviewed businesses can afford the work and have the most to gain.
   if (reasons.length > 0 && (lead.rating ?? 0) >= 4.3 && (lead.reviewCount ?? 0) >= 100) {
-    add(10, `well reviewed (${lead.rating}★ from ${lead.reviewCount} reviews)`);
+    add(10, `well reviewed (${lead.rating}★ from ${lead.reviewCount} reviews)`, true);
   }
 
   const score = Math.min(100, reasons.reduce((sum, r) => sum + r.points, 0));

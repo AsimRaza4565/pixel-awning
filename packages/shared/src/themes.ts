@@ -35,8 +35,8 @@ export const THEME_PALETTES: Record<ThemeId, Palette> = {
 };
 
 const RULES: Array<[ThemeId, RegExp]> = [
-  ["bold-diner", /bbq|barbecue|smokehouse|pizza|burger|taco|taqueria|wings|diner|hot dog|sandwich|deli|chicken|food truck/i],
-  ["elegant-bistro", /bistro|wine|ramen|sushi|steak|french|italian|tapas|fine dining|cocktail|izakaya|omakase|seafood/i],
+  ["bold-diner", /bbq|barbecue|smokehouse|pizza|burger|taco|taqueria|mexican|tex mex|latin|empanada|wings|diner|hot dog|sandwich|deli|chicken|food truck|cajun|southern|soul food/i],
+  ["elegant-bistro", /bistro|wine|ramen|sushi|japanese|steak|french|italian|mediterranean|tapas|fine dining|cocktail|izakaya|omakase|seafood|oyster/i],
   ["warm-local", /cafe|café|coffee|bakery|brunch|breakfast|tea|dessert|ice cream|donut|family|indian|thai|vegan/i],
 ];
 

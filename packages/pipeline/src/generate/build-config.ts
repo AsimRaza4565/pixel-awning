@@ -9,7 +9,6 @@ import { paletteFor, themeFor } from "@glowup/shared/themes";
 import { restaurantCopy } from "../copy/templates";
 
 export interface BuildOptions {
-  studioName: string;
   override?: CopyOverride;
   now?: Date;
 }
@@ -21,6 +20,7 @@ export function buildSiteConfig(record: LeadRecord, opts: BuildOptions): SiteCon
   const copy = restaurantCopy(lead, enrichment, email);
   const o = opts.override ?? {};
 
+  const hours = lead.hours.length ? lead.hours : (enrichment?.hours ?? []);
   const provenance: Record<string, "source" | "template" | "copy"> = {
     businessName: "source",
     category: "source",
@@ -58,14 +58,14 @@ export function buildSiteConfig(record: LeadRecord, opts: BuildOptions): SiteCon
     address: lead.address,
     phone: lead.phone,
     email,
-    hours: lead.hours,
+    hours,
     geo: lead.geo,
     rating: lead.rating,
     reviewCount: lead.reviewCount,
     reviews: [],
     images: [],
     seo: { title: copy.seoTitle, description: copy.seoDescription },
-    concept: { studioName: opts.studioName, generatedAt: (opts.now ?? new Date()).toISOString() },
+    generatedAt: (opts.now ?? new Date()).toISOString(),
     provenance,
   };
 

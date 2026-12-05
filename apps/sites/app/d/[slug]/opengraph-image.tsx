@@ -1,18 +1,14 @@
 import { ImageResponse } from "next/og";
-import { getSite, siteParams } from "@/lib/sites";
+import { getDemo } from "@/lib/data";
 
 export const alt = "Website concept preview";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const dynamic = "force-static";
-
-export function generateStaticParams() {
-  return siteParams();
-}
 
 /** The link preview shown when the demo URL is pasted into email or chat. */
 export default async function OgImage({ params }: { params: Promise<{ slug: string }> }) {
-  const site = getSite((await params).slug);
+  const demo = await getDemo((await params).slug);
+  const site = demo?.site;
   const name = site?.businessName ?? "Website concept";
   const p = site?.palette;
 
@@ -39,7 +35,7 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
           <div style={{ fontSize: 36, marginTop: 24, color: p?.muted ?? "#555555" }}>{site?.heroHeadline ?? ""}</div>
         </div>
         <div style={{ display: "flex", fontSize: 24, color: p?.muted ?? "#555555" }}>
-          Redesign concept{site ? ` by ${site.concept.studioName}` : ""}
+          Redesign concept{demo ? ` by ${demo.studioName}` : ""}
         </div>
       </div>
     ),

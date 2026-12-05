@@ -27,16 +27,7 @@ export const HoursRowSchema = z.object({
 });
 export type HoursRow = z.infer<typeof HoursRowSchema>;
 
-export const LEAD_STATUSES = [
-  "found",
-  "demo_built",
-  "drafted",
-  "contacted",
-  "replied",
-  "won",
-  "lost",
-  "suppressed",
-] as const;
+export const LEAD_STATUSES = ["new", "contacted", "replied", "won", "lost", "skipped", "suppressed"] as const;
 export const LeadStatusSchema = z.enum(LEAD_STATUSES);
 export type LeadStatus = z.infer<typeof LeadStatusSchema>;
 
@@ -60,6 +51,9 @@ export const LeadSchema = z.object({
 });
 export type Lead = z.infer<typeof LeadSchema>;
 
+export const CheckStateSchema = z.enum(["pending", "done", "error"]);
+export type CheckState = z.infer<typeof CheckStateSchema>;
+
 export const MenuItemSchema = z.object({
   name: z.string().min(1).max(60),
   description: z.string().max(160).optional(),
@@ -72,6 +66,8 @@ export const EnrichmentSchema = z.object({
   /** Facts summarised from their About text; used to write copy, never republished verbatim. */
   about: z.string().max(700).optional(),
   brandColor: hex.optional(),
+  /** Opening hours published in the site's structured data (schema.org). */
+  hours: z.array(HoursRowSchema).default([]),
   emails: z.array(z.email()).default([]),
   socials: z.array(z.url()).default([]),
 });
@@ -82,6 +78,9 @@ export const SiteSignalsSchema = z.object({
   checkedAt: z.string(),
   hasWebsite: z.boolean(),
   reachable: z.boolean().optional(),
+  /** The site refused automated requests (bot protection or robots.txt). */
+  blocked: z.boolean().optional(),
+  finalUrl: z.string().optional(),
   sslError: z.boolean().optional(),
   parked: z.boolean().optional(),
   https: z.boolean().optional(),
@@ -149,10 +148,7 @@ export const SiteConfigSchema = z.object({
     title: z.string().min(1).max(70),
     description: z.string().min(1).max(160),
   }),
-  concept: z.object({
-    studioName: z.string().min(1).max(60),
-    generatedAt: z.string(),
-  }),
+  generatedAt: z.string(),
   provenance: z.record(z.string(), ProvenanceSchema).default({}),
 });
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
@@ -172,3 +168,14 @@ export const CopyOverrideSchema = SiteConfigSchema.pick({
   .partial()
   .strict();
 export type CopyOverride = z.infer<typeof CopyOverrideSchema>;
+
+/** Owner settings, edited in the dashboard. */
+export const SettingsSchema = z.object({
+  senderName: z.string().max(80).default(""),
+  studioName: z.string().min(1).max(60).default("Pixel Awning"),
+  senderEmail: z.string().max(120).default(""),
+  senderAddress: z.string().max(200).default(""),
+  priceOneTime: z.string().max(30).default("$149"),
+  priceMonthly: z.string().max(30).default(""),
+});
+export type Settings = z.infer<typeof SettingsSchema>;

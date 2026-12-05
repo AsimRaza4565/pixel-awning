@@ -1,64 +1,54 @@
-# glowup
+# Pixel Awning
 
 Finds US small businesses with weak websites, builds each one a free redesign concept,
-and drafts an outreach email for you to review and send yourself.
+and drafts an outreach email for you to review and send yourself. Everything is run from
+a password-protected dashboard at `/admin`; demos are served at `/d/<slug>`.
 
-Status: **milestone 1 of 5** (see [PLAN.md](PLAN.md)). Demo sites and the mock pipeline
-work. Finding real businesses, outreach drafts and deployment come next.
+## Use it (on Vercel)
 
-## Setup
+1. **Find businesses**: pick a type and a US city, e.g. `Austin, TX`. The search runs on
+   the server; then each website is checked from your browser tab, three at a time. Keep
+   the tab open. If you close it, use **Continue** later.
+2. **Leads**: sorted by score (0–100, higher means the site needs more help). Open one to see
+   what's wrong with their site, the demo, and an email draft.
+3. **Edit the demo** if you want better wording or their real menu. Name, address, phone
+   and hours always come from real data.
+4. **Open in Gmail**, read it, send it yourself, then mark the lead **Contacted**.
+5. **Do not contact** blocks that email and website from all future searches.
+
+Fill in **Settings** first. Your name and postal address are required in every email.
+
+## Deploy
+
+1. Import the GitHub repo in Vercel. Set **Root Directory** to `apps/sites`.
+2. In the project's **Storage** tab, add **Neon** (free). It sets `DATABASE_URL`.
+3. Under **Settings → Environment Variables**, add `ADMIN_PASSWORD`, `SESSION_SECRET`
+   and, optionally, `PAGESPEED_API_KEY` (see `.env.example`).
+4. Deploy. Tables are created on first use.
+
+## Run locally
 
 Needs Node 22.13+ and pnpm.
 
 ```bash
 pnpm install
-pnpm all --mock      # load 8 fictional restaurants, score them, build their demo configs
-pnpm dev             # open http://localhost:3000
+pnpm dev             # http://localhost:3000/admin (no password locally)
 ```
 
-The index page at `/` lists every demo. It only appears in development; the deployed
-site shows nothing there, so one business can't browse the others.
+With no `DATABASE_URL`, data is stored in `data/pglite/`. There is also a CLI:
+`pnpm cli sample`, `pnpm cli find --location "Austin, TX"`, `pnpm cli check`, `pnpm cli report`.
 
-To set your name, studio and prices, copy `.env.example` to `.env.local` and fill it in.
-No API keys are needed yet.
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `pnpm all --mock` | Runs find → score → generate → report with fixture data |
-| `pnpm find --mock` | Loads the fictional restaurants into `data/leads.db` |
-| `pnpm score [--slug x]` | Scores each lead 0–100 for how much it needs a new site, with reasons |
-| `pnpm generate [--min-score 60]` | Writes one demo config per lead to `data/sites/` |
-| `pnpm report` | Prints the pipeline as a table |
-| `pnpm status <slug> <status>` | Moves a lead along: `contacted`, `replied`, `won`, `lost`, `suppressed` |
-| `pnpm dev` | Runs the demo sites locally |
-| `pnpm build:sites` | Builds every demo as static files in `apps/sites/out/` |
-| `pnpm test` / `pnpm typecheck` / `pnpm lint` | Checks |
-
-Setting a lead to `suppressed` also adds its email to the do-not-contact list.
+Checks: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`.
 
 ## How demos are made
 
-- One Next.js app renders every demo from its JSON config, so a single deploy serves
-  them all at `/<slug>/`. Slugs end in a short hash so they can't be guessed.
-- Copy is built from templates using only facts found about the business. To improve
-  a demo's wording, put a file at `data/copy/<slug>.json` with any of `tagline`,
-  `heroHeadline`, `heroSubtext`, `servicesTitle`, `aboutTitle`, `about`, `services` or
-  `theme`, then run `pnpm generate`. It is validated against the same length limits.
-  You can ask Claude Code to write these files for you.
-- Every demo carries a "concept, not the official site" banner, a `noindex` tag, a
-  demo-only contact form, a tap-to-call button and its own link-preview image.
+- One Next.js app renders every demo from the database. Slugs end in a short hash so
+  prospects can't guess each other's URLs.
+- Copy is built from templates using only facts found about the business.
+- Every demo carries a "concept, not the official site" banner, `noindex`, a demo-only
+  contact form, a tap-to-call button and its own link-preview image.
+- Themes: `warm-local` (cafés, bakeries), `bold-diner` (barbecue, pizza, tacos),
+  `elegant-bistro` (bistros, wine bars, ramen). If the business's own brand colour is
+  readable (WCAG AA), it replaces the theme's main colour.
 
-## Themes
-
-| Theme | For |
-|---|---|
-| `warm-local` | Cafés, bakeries, brunch, family restaurants |
-| `bold-diner` | Barbecue, pizza, burgers, tacos |
-| `elegant-bistro` | Bistros, wine bars, ramen, fine dining |
-
-The theme is picked from the business category and can be overridden in a copy file.
-If the business's own brand colour is readable (WCAG AA), it replaces the theme's main colour.
-
-See [DECISIONS.md](DECISIONS.md) for why things are built the way they are.
+See [PLAN.md](PLAN.md) and [DECISIONS.md](DECISIONS.md).

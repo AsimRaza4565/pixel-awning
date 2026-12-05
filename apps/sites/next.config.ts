@@ -2,19 +2,20 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
-// Settings live in the repository root's .env.local, shared with the pipeline.
+// Local settings live in the repository root's .env.local. On Vercel they come from
+// the project's Environment Variables.
 const rootEnv = resolve(process.cwd(), "../../.env.local");
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
-  // Plain static files: any static host (Cloudflare Pages) can serve every demo.
-  output: "export",
-  trailingSlash: true,
-  images: { unoptimized: true },
   poweredByHeader: false,
-  transpilePackages: ["@glowup/shared"],
-  env: {
-    PREVIEW_BASE_URL: (process.env.PREVIEW_BASE_URL || "http://localhost:3000").replace(/\/+$/, ""),
+  images: { unoptimized: true },
+  transpilePackages: ["@glowup/shared", "@glowup/pipeline"],
+  // Native and WebAssembly packages are loaded from node_modules at runtime, not bundled.
+  serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings", "@electric-sql/pglite"],
+  async headers() {
+    // Keep demos and the dashboard out of search engines, as a header as well as a meta tag.
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
 };
 

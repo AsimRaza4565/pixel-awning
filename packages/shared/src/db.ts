@@ -1,209 +1,400 @@
 import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { DB_PATH } from "./paths";
+import { dirname, resolve } from "node:path";
 import {
+  CheckStateSchema,
+  CopyOverrideSchema,
   EnrichmentSchema,
   LeadSchema,
   LeadStatusSchema,
+  SettingsSchema,
+  SiteConfigSchema,
   SiteSignalsSchema,
+  type CheckState,
+  type CopyOverride,
   type Enrichment,
   type Lead,
   type LeadStatus,
+  type Settings,
+  type SiteConfig,
   type SiteSignals,
 } from "./schema";
 
-/** Each entry runs once, in order; PRAGMA user_version records how many have run. */
-const MIGRATIONS: string[] = [
-  `CREATE TABLE leads (
-     id            TEXT PRIMARY KEY,
-     slug          TEXT NOT NULL UNIQUE,
-     source        TEXT NOT NULL,
-     niche         TEXT NOT NULL,
-     name          TEXT NOT NULL,
-     city          TEXT NOT NULL,
-     region        TEXT NOT NULL,
-     data          TEXT NOT NULL,
-     enrichment    TEXT,
-     signals       TEXT,
-     score         INTEGER,
-     score_reasons TEXT,
-     status        TEXT NOT NULL DEFAULT 'found',
-     created_at    TEXT NOT NULL,
-     updated_at    TEXT NOT NULL
-   );
-   CREATE INDEX leads_status ON leads(status);
-   CREATE TABLE events (
-     id      INTEGER PRIMARY KEY AUTOINCREMENT,
-     lead_id TEXT NOT NULL REFERENCES leads(id),
-     type    TEXT NOT NULL,
-     note    TEXT,
-     at      TEXT NOT NULL
-   );
-   CREATE TABLE suppression (
-     value  TEXT PRIMARY KEY,
-     reason TEXT,
-     at     TEXT NOT NULL
-   );`,
-];
-
-export type Db = DatabaseSync;
-
-export function openDb(file: string = DB_PATH): Db {
-  if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
-  migrate(db);
-  return db;
+/**
+ * Postgres access. On Vercel it uses Neon (DATABASE_URL); on your machine it uses
+ * PGlite, a Postgres that runs in-process and stores its files in data/pglite.
+ */
+export interface Sql {
+  query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
 }
 
-function migrate(db: Db): void {
-  const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  for (let v = row.user_version; v < MIGRATIONS.length; v++) {
-    db.exec("BEGIN");
-    try {
-      db.exec(MIGRATIONS[v]!);
-      db.exec(`PRAGMA user_version = ${v + 1}`);
-      db.exec("COMMIT");
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
+const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE IF NOT EXISTS searches (
+       id         TEXT PRIMARY KEY,
+       niche      TEXT NOT NULL,
+       location   TEXT NOT NULL,
+       found      INT NOT NULL DEFAULT 0,
+       status     TEXT NOT NULL DEFAULT 'running',
+       error      TEXT,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+     )`,
+    `CREATE TABLE IF NOT EXISTS leads (
+       id            TEXT PRIMARY KEY,
+       slug          TEXT NOT NULL UNIQUE,
+       source        TEXT NOT NULL,
+       niche         TEXT NOT NULL,
+       name          TEXT NOT NULL,
+       city          TEXT NOT NULL,
+       region        TEXT NOT NULL,
+       search_id     TEXT REFERENCES searches(id) ON DELETE SET NULL,
+       data          JSONB NOT NULL,
+       enrichment    JSONB,
+       signals       JSONB,
+       site          JSONB,
+       copy          JSONB,
+       score         INT,
+       score_reasons JSONB NOT NULL DEFAULT '[]',
+       check_state   TEXT NOT NULL DEFAULT 'pending',
+       check_error   TEXT,
+       status        TEXT NOT NULL DEFAULT 'new',
+       created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+       updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+     )`,
+    `CREATE INDEX IF NOT EXISTS leads_search ON leads(search_id)`,
+    `CREATE INDEX IF NOT EXISTS leads_status ON leads(status)`,
+    `CREATE TABLE IF NOT EXISTS events (
+       id      BIGSERIAL PRIMARY KEY,
+       lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+       type    TEXT NOT NULL,
+       note    TEXT,
+       at      TIMESTAMPTZ NOT NULL DEFAULT now()
+     )`,
+    `CREATE TABLE IF NOT EXISTS suppression (
+       value  TEXT PRIMARY KEY,
+       reason TEXT,
+       at     TIMESTAMPTZ NOT NULL DEFAULT now()
+     )`,
+    `CREATE TABLE IF NOT EXISTS settings (
+       key   TEXT PRIMARY KEY,
+       value TEXT NOT NULL
+     )`,
+  ],
+];
+
+declare global {
+  var __glowupSql: Promise<Sql> | undefined;
+}
+
+/** The shared connection, created and migrated on first use. */
+export function getDb(): Promise<Sql> {
+  globalThis.__glowupSql ??= connect().catch((err) => {
+    globalThis.__glowupSql = undefined;
+    throw err;
+  });
+  return globalThis.__glowupSql;
+}
+
+async function connect(): Promise<Sql> {
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  let sql: Sql;
+  if (url) {
+    const { neon } = await import("@neondatabase/serverless");
+    const q = neon(url);
+    sql = { query: async (text, params = []) => (await q.query(text, params)) as never };
+  } else {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const dir = process.env.PGLITE_DIR ?? resolve(process.cwd(), "../../data/pglite");
+    mkdirSync(dirname(dir), { recursive: true });
+    const pg = new PGlite(dir);
+    sql = { query: async (text, params = []) => (await pg.query(text, params)).rows as never };
+  }
+  await migrate(sql);
+  return sql;
+}
+
+async function migrate(sql: Sql): Promise<void> {
+  await sql.query(
+    "CREATE TABLE IF NOT EXISTS schema_migrations (version INT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
+  );
+  const rows = await sql.query<{ v: number | null }>("SELECT max(version) AS v FROM schema_migrations");
+  for (let v = rows[0]?.v ?? 0; v < MIGRATIONS.length; v++) {
+    for (const statement of MIGRATIONS[v]!) await sql.query(statement);
+    await sql.query("INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING", [v + 1]);
   }
 }
 
-const now = () => new Date().toISOString();
+const json = (v: unknown) => (v === undefined ? null : JSON.stringify(v));
+
+// ─── Leads ────────────────────────────────────────────────────────────────
 
 export interface ScoreReason {
   points: number;
   reason: string;
+  /** Not a problem with the site (e.g. "well reviewed"); left out of emails. */
+  bonus?: boolean;
 }
 
 export interface LeadRecord {
   lead: Lead;
   slug: string;
+  searchId?: string;
   enrichment?: Enrichment;
   signals?: SiteSignals;
+  site?: SiteConfig;
+  copy?: CopyOverride;
   score?: number;
   scoreReasons: ScoreReason[];
+  checkState: CheckState;
+  checkError?: string;
   status: LeadStatus;
   createdAt: string;
   updatedAt: string;
 }
 
+const LEAD_COLUMNS = `id, slug, search_id, data, enrichment, signals, site, copy, score, score_reasons,
+  check_state, check_error, status, created_at::text AS created_at, updated_at::text AS updated_at`;
+
 interface LeadRow {
   id: string;
   slug: string;
-  data: string;
-  enrichment: string | null;
-  signals: string | null;
+  search_id: string | null;
+  data: unknown;
+  enrichment: unknown;
+  signals: unknown;
+  site: unknown;
+  copy: unknown;
   score: number | null;
-  score_reasons: string | null;
+  score_reasons: unknown;
+  check_state: string;
+  check_error: string | null;
   status: string;
   created_at: string;
   updated_at: string;
 }
 
+/** Parse a stored JSON value; a record that no longer fits the schema is dropped, not fatal. */
+function parseOr<T>(schema: { safeParse(v: unknown): { success: boolean; data?: T } }, v: unknown): T | undefined {
+  if (v === null || v === undefined) return undefined;
+  const r = schema.safeParse(v);
+  return r.success ? r.data : undefined;
+}
+
 function toRecord(row: LeadRow): LeadRecord {
   return {
-    lead: LeadSchema.parse(JSON.parse(row.data)),
+    lead: LeadSchema.parse(row.data),
     slug: row.slug,
-    enrichment: row.enrichment ? EnrichmentSchema.parse(JSON.parse(row.enrichment)) : undefined,
-    signals: row.signals ? SiteSignalsSchema.parse(JSON.parse(row.signals)) : undefined,
+    searchId: row.search_id ?? undefined,
+    enrichment: parseOr(EnrichmentSchema, row.enrichment),
+    signals: parseOr(SiteSignalsSchema, row.signals),
+    site: parseOr(SiteConfigSchema, row.site),
+    copy: parseOr(CopyOverrideSchema, row.copy),
     score: row.score ?? undefined,
-    scoreReasons: row.score_reasons ? (JSON.parse(row.score_reasons) as ScoreReason[]) : [],
-    status: LeadStatusSchema.parse(row.status),
+    scoreReasons: (row.score_reasons as ScoreReason[]) ?? [],
+    checkState: CheckStateSchema.catch("pending").parse(row.check_state),
+    checkError: row.check_error ?? undefined,
+    status: LeadStatusSchema.catch("new").parse(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-/** Insert a lead, or refresh its facts if it already exists. Returns true if it was new. */
-export function upsertLead(db: Db, lead: Lead, slug: string): boolean {
-  const existing = db.prepare("SELECT id FROM leads WHERE id = ?").get(lead.id);
-  const t = now();
-  if (existing) {
-    db.prepare("UPDATE leads SET data = ?, name = ?, city = ?, region = ?, updated_at = ? WHERE id = ?").run(
-      JSON.stringify(lead),
-      lead.name,
-      lead.address.city,
-      lead.address.region,
-      t,
-      lead.id,
+/** Insert leads that aren't stored yet. Returns how many were new. */
+export async function insertLeads(sql: Sql, items: Array<{ lead: Lead; slug: string }>, searchId?: string): Promise<number> {
+  let added = 0;
+  for (const { lead, slug } of items) {
+    const rows = await sql.query(
+      `INSERT INTO leads (id, slug, source, niche, name, city, region, search_id, data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [lead.id, slug, lead.source, lead.niche, lead.name, lead.address.city, lead.address.region, searchId ?? null, json(lead)],
     );
-    return false;
+    if (rows.length) {
+      added++;
+      await addEvent(sql, lead.id, "found", lead.source);
+    }
   }
-  db.prepare(
-    `INSERT INTO leads (id, slug, source, niche, name, city, region, data, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(lead.id, slug, lead.source, lead.niche, lead.name, lead.address.city, lead.address.region, JSON.stringify(lead), t, t);
-  addEvent(db, lead.id, "found", lead.source);
-  return true;
+  return added;
 }
 
-export function getLead(db: Db, idOrSlug: string): LeadRecord | undefined {
-  const row = db.prepare("SELECT * FROM leads WHERE id = ? OR slug = ?").get(idOrSlug, idOrSlug) as
-    | LeadRow
-    | undefined;
-  return row ? toRecord(row) : undefined;
+export async function getLead(sql: Sql, idOrSlug: string): Promise<LeadRecord | undefined> {
+  const rows = await sql.query<LeadRow>(`SELECT ${LEAD_COLUMNS} FROM leads WHERE id = $1 OR slug = $1`, [idOrSlug]);
+  return rows[0] ? toRecord(rows[0]) : undefined;
 }
 
-export function listLeads(db: Db, opts: { minScore?: number; statuses?: LeadStatus[] } = {}): LeadRecord[] {
-  const rows = db.prepare("SELECT * FROM leads ORDER BY score DESC NULLS LAST, name").all() as unknown as LeadRow[];
-  return rows
-    .map(toRecord)
-    .filter((r) => opts.minScore === undefined || r.score === undefined || r.score >= opts.minScore)
-    .filter((r) => !opts.statuses || opts.statuses.includes(r.status));
+export interface LeadFilter {
+  searchId?: string;
+  statuses?: LeadStatus[];
+  checkState?: CheckState;
+  minScore?: number;
+  limit?: number;
 }
 
-export function setEnrichment(db: Db, id: string, enrichment: Enrichment): void {
-  db.prepare("UPDATE leads SET enrichment = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(enrichment), now(), id);
+export async function listLeads(sql: Sql, f: LeadFilter = {}): Promise<LeadRecord[]> {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const p = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  if (f.searchId) where.push(`search_id = ${p(f.searchId)}`);
+  if (f.statuses?.length) where.push(`status = ANY(${p(f.statuses)}::text[])`);
+  if (f.checkState) where.push(`check_state = ${p(f.checkState)}`);
+  if (f.minScore !== undefined) where.push(`score >= ${p(f.minScore)}`);
+  const rows = await sql.query<LeadRow>(
+    `SELECT ${LEAD_COLUMNS} FROM leads ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+     ORDER BY score DESC NULLS LAST, name LIMIT ${Math.min(f.limit ?? 500, 2000)}`,
+    params,
+  );
+  return rows.map(toRecord);
 }
 
-export function setSignals(db: Db, id: string, signals: SiteSignals): void {
-  db.prepare("UPDATE leads SET signals = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(signals), now(), id);
+export async function pendingLeadIds(sql: Sql, searchId?: string): Promise<string[]> {
+  const rows = await sql.query<{ id: string }>(
+    `SELECT id FROM leads WHERE check_state = 'pending' ${searchId ? "AND search_id = $1" : ""} ORDER BY created_at`,
+    searchId ? [searchId] : [],
+  );
+  return rows.map((r) => r.id);
 }
 
-export function setScore(db: Db, id: string, score: number, reasons: ScoreReason[]): void {
-  db.prepare("UPDATE leads SET score = ?, score_reasons = ?, updated_at = ? WHERE id = ?").run(
-    score,
-    JSON.stringify(reasons),
-    now(),
+export interface CheckResult {
+  signals?: SiteSignals;
+  enrichment?: Enrichment;
+  score?: number;
+  scoreReasons: ScoreReason[];
+  site?: SiteConfig;
+  checkState: CheckState;
+  checkError?: string;
+}
+
+export async function saveCheck(sql: Sql, id: string, r: CheckResult): Promise<void> {
+  await sql.query(
+    `UPDATE leads SET signals = $2::jsonb, enrichment = $3::jsonb, score = $4, score_reasons = $5::jsonb,
+       site = $6::jsonb, check_state = $7, check_error = $8, updated_at = now() WHERE id = $1`,
+    [id, json(r.signals), json(r.enrichment), r.score ?? null, json(r.scoreReasons), json(r.site), r.checkState, r.checkError ?? null],
+  );
+}
+
+export async function saveSite(sql: Sql, id: string, site: SiteConfig, copy?: CopyOverride): Promise<void> {
+  await sql.query("UPDATE leads SET site = $2::jsonb, copy = $3::jsonb, updated_at = now() WHERE id = $1", [
     id,
+    json(site),
+    json(copy && Object.keys(copy).length ? copy : undefined),
+  ]);
+}
+
+export async function setStatus(sql: Sql, id: string, status: LeadStatus, note?: string): Promise<void> {
+  await sql.query("UPDATE leads SET status = $2, updated_at = now() WHERE id = $1", [id, status]);
+  await addEvent(sql, id, `status:${status}`, note);
+}
+
+export async function addEvent(sql: Sql, leadId: string, type: string, note?: string): Promise<void> {
+  await sql.query("INSERT INTO events (lead_id, type, note) VALUES ($1, $2, $3)", [leadId, type, note ?? null]);
+}
+
+export async function leadCounts(sql: Sql): Promise<Record<string, number>> {
+  const rows = await sql.query<{ status: string; n: number }>("SELECT status, count(*)::int AS n FROM leads GROUP BY status");
+  return Object.fromEntries(rows.map((r) => [r.status, r.n]));
+}
+
+// ─── Suppression ──────────────────────────────────────────────────────────
+
+/** Never contact this email address or domain again. */
+export async function suppress(sql: Sql, value: string, reason?: string): Promise<void> {
+  await sql.query(
+    "INSERT INTO suppression (value, reason) VALUES ($1, $2) ON CONFLICT (value) DO UPDATE SET reason = EXCLUDED.reason",
+    [value.trim().toLowerCase(), reason ?? null],
   );
 }
 
-export function setStatus(db: Db, id: string, status: LeadStatus, note?: string): void {
-  db.prepare("UPDATE leads SET status = ?, updated_at = ? WHERE id = ?").run(status, now(), id);
-  addEvent(db, id, `status:${status}`, note);
-}
-
-export function addEvent(db: Db, leadId: string, type: string, note?: string): void {
-  db.prepare("INSERT INTO events (lead_id, type, note, at) VALUES (?, ?, ?, ?)").run(leadId, type, note ?? null, now());
-}
-
-/** Suppress an email address or a whole domain (e.g. "example.com"). */
-export function suppress(db: Db, value: string, reason?: string): void {
-  db.prepare("INSERT OR REPLACE INTO suppression (value, reason, at) VALUES (?, ?, ?)").run(
-    value.trim().toLowerCase(),
-    reason ?? null,
-    now(),
-  );
-}
-
-export function isSuppressed(db: Db, email: string | undefined, website?: string): boolean {
-  const values: string[] = [];
+function suppressionKeys(email?: string, website?: string): string[] {
+  const keys: string[] = [];
   if (email) {
     const e = email.trim().toLowerCase();
-    values.push(e, e.split("@")[1] ?? "");
+    keys.push(e);
   }
   if (website) {
     try {
-      values.push(new URL(website).hostname.replace(/^www\./, ""));
+      keys.push(new URL(website).hostname.replace(/^www\./, "").toLowerCase());
     } catch {
       /* not a URL */
     }
   }
-  const stmt = db.prepare("SELECT 1 FROM suppression WHERE value = ?");
-  return values.filter(Boolean).some((v) => stmt.get(v));
+  return keys;
+}
+
+export async function isSuppressed(sql: Sql, email?: string, website?: string): Promise<boolean> {
+  const keys = suppressionKeys(email, website);
+  if (!keys.length) return false;
+  const rows = await sql.query("SELECT 1 FROM suppression WHERE value = ANY($1::text[]) LIMIT 1", [keys]);
+  return rows.length > 0;
+}
+
+// ─── Searches ─────────────────────────────────────────────────────────────
+
+export interface SearchRecord {
+  id: string;
+  niche: string;
+  location: string;
+  found: number;
+  status: string;
+  error?: string;
+  createdAt: string;
+  pending: number;
+}
+
+export async function createSearch(sql: Sql, id: string, niche: string, location: string): Promise<void> {
+  await sql.query("INSERT INTO searches (id, niche, location) VALUES ($1, $2, $3)", [id, niche, location]);
+}
+
+export async function finishSearch(sql: Sql, id: string, found: number, error?: string): Promise<void> {
+  await sql.query("UPDATE searches SET found = $2, status = $3, error = $4 WHERE id = $1", [
+    id,
+    found,
+    error ? "failed" : "done",
+    error ?? null,
+  ]);
+}
+
+export async function listSearches(sql: Sql, limit = 20): Promise<SearchRecord[]> {
+  const rows = await sql.query<{
+    id: string;
+    niche: string;
+    location: string;
+    found: number;
+    status: string;
+    error: string | null;
+    created_at: string;
+    pending: number;
+  }>(
+    `SELECT s.id, s.niche, s.location, s.found, s.status, s.error, s.created_at::text AS created_at,
+       (SELECT count(*)::int FROM leads l WHERE l.search_id = s.id AND l.check_state = 'pending') AS pending
+     FROM searches s ORDER BY s.created_at DESC LIMIT $1`,
+    [limit],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    niche: r.niche,
+    location: r.location,
+    found: r.found,
+    status: r.status,
+    error: r.error ?? undefined,
+    createdAt: r.created_at,
+    pending: r.pending,
+  }));
+}
+
+// ─── Settings ─────────────────────────────────────────────────────────────
+
+export async function getSettings(sql: Sql): Promise<Settings> {
+  const rows = await sql.query<{ key: string; value: string }>("SELECT key, value FROM settings");
+  return SettingsSchema.parse(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+}
+
+export async function saveSettings(sql: Sql, settings: Settings): Promise<void> {
+  for (const [key, value] of Object.entries(SettingsSchema.parse(settings))) {
+    await sql.query(
+      "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+      [key, value],
+    );
+  }
 }

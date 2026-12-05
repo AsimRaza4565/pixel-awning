@@ -17,14 +17,15 @@ function record(i: number, patch: Partial<LeadRecord> = {}): LeadRecord {
     slug: previewSlug(lead.name, lead.id),
     enrichment: EnrichmentSchema.parse(fixtures[i]!.enrichment),
     scoreReasons: [],
-    status: "found",
+    status: "new",
+    checkState: "pending",
     createdAt: "",
     updatedAt: "",
     ...patch,
   };
 }
 
-const opts = { studioName: "Pixel Awning", now: new Date("2026-12-05T00:00:00Z") };
+const opts = { now: new Date("2026-12-05T00:00:00Z") };
 
 describe("buildSiteConfig", () => {
   it("builds a valid config for every fixture", () => {
