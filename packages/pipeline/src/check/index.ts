@@ -28,6 +28,15 @@ async function attempt(url: string): Promise<Attempt> {
 }
 
 /**
+ * A failure that may be momentary: a timeout, a dropped connection or a server error.
+ * A missing domain or a bad certificate won't fix itself, and bot blocks are handled apart.
+ */
+function mayBeMomentary(r: Attempt): boolean {
+  if ("error" in r) return !isDomainGone(r.error) && !isTlsError(r.error);
+  return r.page.status >= 500 && !BLOCKED_STATUS.has(r.page.status);
+}
+
+/**
  * Check a business's current website the way a visitor would: does it load, is it
  * secure, is it built for phones, how old is it. Also collects facts for the demo.
  * Visits at most three pages (robots.txt, homepage, contact page), a second apart.
@@ -64,6 +73,12 @@ export async function checkWebsite(website: string, now = new Date()): Promise<W
       if (isTlsError(result.error)) signals.sslError = true;
       result = await attempt(httpUrl.toString());
     }
+    // "Didn't load" alone is enough to list a lead and is quoted in the email, so give a
+    // site one more chance before saying so.
+    if (mayBeMomentary(result)) {
+      await sleep(3000);
+      result = await attempt("page" in result ? result.page.url : (signals.sslError ? httpUrl : original).toString());
+    }
 
     if ("error" in result) {
       signals.reachable = false;
@@ -81,9 +96,13 @@ export async function checkWebsite(website: string, now = new Date()): Promise<W
       signals.https = page.url.startsWith("https:");
       findings = analyzeHtml(page.text, page.url, now.getFullYear());
       signals.viewport = findings.viewport;
-      signals.telLink = findings.telLink;
+      // Only say the number can't be tapped when the page actually shows a number.
+      signals.telLink = findings.telLink ? true : findings.phoneShown ? false : undefined;
       signals.copyrightYear = findings.copyrightYear;
       signals.parked = findings.parked;
+      signals.flash = findings.flash;
+      signals.frames = findings.frames;
+      signals.oldBuilder = findings.oldBuilder;
       if (findings.closedNotice) signals.closed = "website says the business has closed";
       else if (findings.parked) signals.closed = "website address is parked or for sale";
 
@@ -108,7 +127,9 @@ export async function checkWebsite(website: string, now = new Date()): Promise<W
 
   const ps = await speed;
   if (ps.performance !== undefined && !signals.parked && signals.reachable !== false) signals.pagespeedMobile = ps.performance;
-  if (signals.viewport === undefined && ps.viewport !== undefined) signals.viewport = ps.viewport;
+  // PageSpeed runs the page's scripts, so it also sees a phone layout added by JavaScript,
+  // which our plain HTML read can miss. Trust it when it finds one.
+  if (ps.viewport === true || (signals.viewport === undefined && ps.viewport !== undefined)) signals.viewport = ps.viewport;
 
   if (findings) {
     enrichment.brandColor = findings.brandColor;

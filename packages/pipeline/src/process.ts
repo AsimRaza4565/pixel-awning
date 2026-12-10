@@ -1,8 +1,52 @@
-import { getLead, saveCheck, saveSite, setStatus, type LeadRecord, type Sql } from "@pixel-awning/shared/db";
+import {
+  getLead,
+  getMarker,
+  saveCheck,
+  saveScores,
+  saveSite,
+  scorableLeads,
+  setMarker,
+  setStatus,
+  type LeadRecord,
+  type Sql,
+} from "@pixel-awning/shared/db";
 import type { CopyOverride, Enrichment, SiteSignals } from "@pixel-awning/shared/schema";
 import { checkWebsite } from "./check";
 import { buildSiteConfig } from "./generate/build-config";
-import { scoreLead } from "./score/scorer";
+import { SCORE_VERSION, scoreLead } from "./score/scorer";
+
+declare global {
+  var __pixelAwningRescore: { version: number; done: Promise<number> } | undefined;
+}
+
+/**
+ * When the scoring rules have changed since leads were saved, re-score every checked
+ * lead from its stored signals. No website is visited, so it takes a moment, once.
+ * Pages that show scores await it; callers at the same time share one run.
+ * Resolves to how many leads were re-scored.
+ */
+export function rescoreIfOutdated(sql: Sql): Promise<number> {
+  if (globalThis.__pixelAwningRescore?.version !== SCORE_VERSION) {
+    const done = rescore(sql).catch((err) => {
+      globalThis.__pixelAwningRescore = undefined;
+      throw err;
+    });
+    globalThis.__pixelAwningRescore = { version: SCORE_VERSION, done };
+  }
+  return globalThis.__pixelAwningRescore!.done;
+}
+
+async function rescore(sql: Sql): Promise<number> {
+  if ((await getMarker(sql, "scoreVersion")) === String(SCORE_VERSION)) return 0;
+  const items = (await scorableLeads(sql)).flatMap((r) => {
+    if (!r.signals) return []; // stored in a shape that no longer parses: wait for a re-check
+    const { score, reasons } = scoreLead(r.lead, r.signals);
+    return [{ id: r.lead.id, score, reasons }];
+  });
+  await saveScores(sql, items);
+  await setMarker(sql, "scoreVersion", String(SCORE_VERSION));
+  return items.length;
+}
 
 /** Score a lead from known signals and (re)build its demo. No network. */
 export async function finishLead(sql: Sql, record: LeadRecord, signals: SiteSignals, enrichment: Enrichment): Promise<void> {

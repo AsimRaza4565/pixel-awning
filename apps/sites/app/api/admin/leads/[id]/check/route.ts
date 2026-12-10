@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@pixel-awning/shared/db";
+import { getDb, isListed } from "@pixel-awning/shared/db";
 import { processLead } from "@pixel-awning/pipeline/process";
 import { isAdminRequest } from "@/lib/auth";
 
@@ -15,6 +15,8 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
       id: r.lead.id,
       name: r.lead.name,
       score: r.score ?? null,
+      /** Scores high enough to go on the leads list. */
+      listed: r.checkState === "done" && !r.signals?.closed && isListed(r.score),
       state: r.checkState,
       error: r.checkError ?? null,
       closed: r.signals?.closed ?? null,

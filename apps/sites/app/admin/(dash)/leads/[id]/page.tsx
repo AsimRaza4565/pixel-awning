@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDb, getLead, getSettings } from "@pixel-awning/shared/db";
+import { getDb, getLead, getSettings, isListed } from "@pixel-awning/shared/db";
 import type { LeadStatus } from "@pixel-awning/shared/schema";
+import { MIN_LEAD_SCORE } from "@pixel-awning/shared/score";
 import { buildDraft, gmailComposeUrl } from "@pixel-awning/pipeline/outreach";
+import { rescoreIfOutdated } from "@pixel-awning/pipeline/process";
 import { CopyButton, CopyEditor, RecheckButton } from "@/components/admin/LeadTools";
 import { btn, btnSecondary, card, ScoreBadge, STATUS_LABEL, StatusBadge } from "@/components/admin/ui";
 import { demoPath, siteOrigin } from "@/lib/data";
@@ -15,6 +17,7 @@ const NEXT_STATUSES: LeadStatus[] = ["contacted", "replied", "won", "lost", "ski
 export default async function LeadPage({ params }: Props) {
   const id = decodeURIComponent((await params).id);
   const sql = await getDb();
+  await rescoreIfOutdated(sql);
   const [record, settings, origin] = await Promise.all([getLead(sql, id), getSettings(sql), siteOrigin()]);
   if (!record) notFound();
   const { lead, signals } = record;
@@ -72,14 +75,22 @@ export default async function LeadPage({ params }: Props) {
                 {record.scoreReasons.length ? (
                   <ul className="mt-3 flex flex-col gap-2 text-sm">
                     {record.scoreReasons.map((r) => (
-                      <li key={r.reason} className="flex gap-3">
-                        <span className="w-9 shrink-0 text-right tabular-nums text-neutral-400">+{r.points}</span>
-                        <span>{r.reason}</span>
+                      <li key={r.reason} className={`flex gap-3 ${r.bonus ? "text-neutral-500" : ""}`}>
+                        <span className="w-9 shrink-0 text-right tabular-nums text-neutral-400">{r.bonus ? "★" : `+${r.points}`}</span>
+                        <span>
+                          {r.reason}
+                          {r.bonus && " (not counted in the score)"}
+                        </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="mt-3 text-sm text-neutral-600">No problems found. This business probably doesn’t need you.</p>
+                )}
+                {record.scoreReasons.length > 0 && !isListed(record.score) && record.status === "new" && (
+                  <p className="mt-3 rounded-lg bg-neutral-50 p-3 text-sm text-neutral-600">
+                    Scores under {MIN_LEAD_SCORE} aren’t listed: this website doesn’t need much work, so it’s a weaker lead.
+                  </p>
                 )}
                 {signals?.blocked && (
                   <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
@@ -108,6 +119,14 @@ export default async function LeadPage({ params }: Props) {
                         Add in Settings
                       </Link>
                     )}
+                    {draft.missing.some((m) => m.startsWith("a recent check")) && " Use “Re-check website” at the top."}
+                  </p>
+                )}
+                {draft.issues.length > 0 && (
+                  <p className="mt-3 text-xs text-neutral-500">
+                    Mentions the {draft.issues.length === 1 ? "problem" : `${draft.issues.length} most serious problems`} found when the site was checked
+                    {signals?.checkedAt && ` on ${new Date(signals.checkedAt).toLocaleDateString("en-US", { dateStyle: "medium" })}`}. Open their site
+                    to confirm before sending.
                   </p>
                 )}
                 <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -119,7 +138,7 @@ export default async function LeadPage({ params }: Props) {
                 <pre className="mt-3 max-h-96 overflow-y-auto whitespace-pre-wrap rounded-lg bg-neutral-50 p-4 font-sans text-sm leading-relaxed text-neutral-800">
                   {draft.body}
                 </pre>
-                <p className={`mt-2 text-xs ${draft.words > 130 ? "text-amber-700" : "text-neutral-400"}`}>{draft.words} words</p>
+                <p className={`mt-2 text-xs ${draft.words > 160 ? "text-amber-700" : "text-neutral-400"}`}>{draft.words} words</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {canEmail ? (
                     <a href={gmailComposeUrl(draft)} target="_blank" rel="noopener noreferrer" className={btn}>

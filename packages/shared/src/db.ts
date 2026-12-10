@@ -18,6 +18,7 @@ import {
   type SiteConfig,
   type SiteSignals,
 } from "./schema";
+import { MIN_LEAD_SCORE } from "./score";
 
 /**
  * Postgres access. On Vercel it uses Neon (DATABASE_URL); on your machine it uses
@@ -105,8 +106,9 @@ async function connect(): Promise<Sql> {
     sql = { query: async (text, params = []) => (await q.query(text, params)) as never };
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
+    // PGLITE_DIR=memory:// keeps everything in memory (used by tests).
     const dir = process.env.PGLITE_DIR ?? resolve(process.cwd(), "../../data/pglite");
-    mkdirSync(dirname(dir), { recursive: true });
+    if (!dir.startsWith("memory://")) mkdirSync(dirname(dir), { recursive: true });
     const pg = new PGlite(dir);
     sql = { query: async (text, params = []) => (await pg.query(text, params)).rows as never };
   }
@@ -114,7 +116,8 @@ async function connect(): Promise<Sql> {
   return sql;
 }
 
-async function migrate(sql: Sql): Promise<void> {
+/** Create or update the tables. Runs once per connection. */
+export async function migrate(sql: Sql): Promise<void> {
   await sql.query(
     "CREATE TABLE IF NOT EXISTS schema_migrations (version INT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
   );
@@ -265,13 +268,36 @@ export async function getLead(sql: Sql, idOrSlug: string): Promise<LeadRecord | 
   return rows[0] ? toRecord(rows[0]) : undefined;
 }
 
+/**
+ * Where a lead belongs in the dashboard. Leads you've acted on go by their status. A
+ * "new" lead is listed only once it scores MIN_LEAD_SCORE or more; until then it's
+ * "low" (checked, the site doesn't need much work) or "unchecked" (pending or failed).
+ */
+export type LeadView = LeadStatus | "low" | "unchecked";
+
+/** SQL for a lead's view; keep in step with LeadView. */
+const VIEW_SQL = `CASE WHEN status <> 'new' THEN status
+  WHEN score >= ${Number(MIN_LEAD_SCORE)} THEN 'new'
+  WHEN check_state = 'done' THEN 'low'
+  ELSE 'unchecked' END`;
+
+/** Leads to work on: listed new leads, plus the ones in conversation. */
+export const ACTIVE_VIEWS: LeadView[] = ["new", "contacted", "replied"];
+
+/** True when a lead scores high enough to be listed as a target. */
+export const isListed = (score: number | undefined | null) => typeof score === "number" && score >= MIN_LEAD_SCORE;
+
 export interface LeadFilter {
   searchId?: string;
+  views?: LeadView[];
   statuses?: LeadStatus[];
   checkState?: CheckState;
   minScore?: number;
   limit?: number;
 }
+
+/** SQL that's true when a lead has an email address to write to. */
+const HAS_EMAIL_SQL = `(data->>'email' IS NOT NULL OR jsonb_array_length(coalesce(enrichment->'emails', '[]'::jsonb)) > 0)`;
 
 export async function listLeads(sql: Sql, f: LeadFilter = {}): Promise<LeadRecord[]> {
   const where: string[] = [];
@@ -281,15 +307,35 @@ export async function listLeads(sql: Sql, f: LeadFilter = {}): Promise<LeadRecor
     return `$${params.length}`;
   };
   if (f.searchId) where.push(`search_id = ${p(f.searchId)}`);
+  if (f.views?.length) where.push(`${VIEW_SQL} = ANY(${p(f.views)}::text[])`);
   if (f.statuses?.length) where.push(`status = ANY(${p(f.statuses)}::text[])`);
   if (f.checkState) where.push(`check_state = ${p(f.checkState)}`);
   if (f.minScore !== undefined) where.push(`score >= ${p(f.minScore)}`);
+  // Same score: the ones you can actually email come first.
   const rows = await sql.query<LeadRow>(
     `SELECT ${LEAD_COLUMNS} FROM leads ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-     ORDER BY score DESC NULLS LAST, name LIMIT ${Math.min(f.limit ?? 500, 2000)}`,
+     ORDER BY score DESC NULLS LAST, ${HAS_EMAIL_SQL} DESC, name LIMIT ${Math.min(f.limit ?? 500, 2000)}`,
     params,
   );
   return rows.map(toRecord);
+}
+
+/** Every lead whose website was checked and that wasn't skipped as closed: the ones to re-score. */
+export async function scorableLeads(sql: Sql): Promise<LeadRecord[]> {
+  const rows = await sql.query<LeadRow>(
+    `SELECT ${LEAD_COLUMNS} FROM leads WHERE signals IS NOT NULL AND signals->>'closed' IS NULL`,
+  );
+  return rows.map(toRecord);
+}
+
+/** Save new scores in one statement. */
+export async function saveScores(sql: Sql, items: Array<{ id: string; score: number; reasons: ScoreReason[] }>): Promise<void> {
+  if (!items.length) return;
+  await sql.query(
+    `UPDATE leads AS l SET score = v.score, score_reasons = v.reasons::jsonb, updated_at = now()
+     FROM unnest($1::text[], $2::int[], $3::text[]) AS v(id, score, reasons) WHERE l.id = v.id`,
+    [items.map((i) => i.id), items.map((i) => i.score), items.map((i) => JSON.stringify(i.reasons))],
+  );
 }
 
 export async function pendingLeadIds(sql: Sql, searchId?: string): Promise<string[]> {
@@ -335,9 +381,13 @@ export async function addEvent(sql: Sql, leadId: string, type: string, note?: st
   await sql.query("INSERT INTO events (lead_id, type, note) VALUES ($1, $2, $3)", [leadId, type, note ?? null]);
 }
 
-export async function leadCounts(sql: Sql): Promise<Record<string, number>> {
-  const rows = await sql.query<{ status: string; n: number }>("SELECT status, count(*)::int AS n FROM leads GROUP BY status");
-  return Object.fromEntries(rows.map((r) => [r.status, r.n]));
+/** How many leads are in each view (see LeadView), optionally for one search. */
+export async function leadCounts(sql: Sql, searchId?: string): Promise<Partial<Record<LeadView, number>>> {
+  const rows = await sql.query<{ view: LeadView; n: number }>(
+    `SELECT ${VIEW_SQL} AS view, count(*)::int AS n FROM leads ${searchId ? "WHERE search_id = $1" : ""} GROUP BY 1`,
+    searchId ? [searchId] : [],
+  );
+  return Object.fromEntries(rows.map((r) => [r.view, r.n]));
 }
 
 // ─── Suppression ──────────────────────────────────────────────────────────
@@ -432,6 +482,22 @@ export async function listSearches(sql: Sql, limit = 20): Promise<SearchRecord[]
 export async function getSettings(sql: Sql): Promise<Settings> {
   const rows = await sql.query<{ key: string; value: string }>("SELECT key, value FROM settings");
   return SettingsSchema.parse(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+}
+
+/**
+ * Internal bookkeeping (such as which scoring rules saved scores follow), kept in the
+ * settings table under keys starting with "_". getSettings() ignores them.
+ */
+export async function getMarker(sql: Sql, key: string): Promise<string | undefined> {
+  const rows = await sql.query<{ value: string }>("SELECT value FROM settings WHERE key = $1", [`_${key}`]);
+  return rows[0]?.value;
+}
+
+export async function setMarker(sql: Sql, key: string, value: string): Promise<void> {
+  await sql.query("INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [
+    `_${key}`,
+    value,
+  ]);
 }
 
 export async function saveSettings(sql: Sql, settings: Settings): Promise<void> {

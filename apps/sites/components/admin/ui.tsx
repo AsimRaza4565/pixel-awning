@@ -1,4 +1,5 @@
 import type { LeadStatus } from "@pixel-awning/shared/schema";
+import { MIN_LEAD_SCORE } from "@pixel-awning/shared/score";
 
 export const btn =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -11,9 +12,13 @@ export const card = "rounded-xl border border-neutral-200 bg-white p-5 shadow-sm
 
 export function ScoreBadge({ score }: { score?: number }) {
   if (score === undefined) return <span className="inline-block w-10 text-center text-sm text-neutral-400">–</span>;
-  const tone = score >= 60 ? "bg-red-100 text-red-800" : score >= 30 ? "bg-amber-100 text-amber-800" : "bg-neutral-100 text-neutral-600";
+  // Grey below the listing line: the site doesn't need much work.
+  const tone = score >= 70 ? "bg-red-100 text-red-800" : score >= MIN_LEAD_SCORE ? "bg-amber-100 text-amber-800" : "bg-neutral-100 text-neutral-500";
   return (
-    <span className={`inline-block w-10 rounded-md py-0.5 text-center text-sm font-semibold tabular-nums ${tone}`} title="How much this business needs a new website (0–100)">
+    <span
+      className={`inline-block w-10 rounded-md py-0.5 text-center text-sm font-semibold tabular-nums ${tone}`}
+      title={`How much this business needs a new website (0–100). Listed from ${MIN_LEAD_SCORE}.`}
+    >
       {score}
     </span>
   );

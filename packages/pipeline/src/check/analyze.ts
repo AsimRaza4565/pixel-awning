@@ -5,10 +5,15 @@ import type { HoursRow } from "@pixel-awning/shared/schema";
 export interface PageFindings {
   viewport: boolean;
   telLink: boolean;
+  /** A US phone number appears in the page's visible text. */
+  phoneShown: boolean;
   copyrightYear?: number;
   parked: boolean;
   /** The page says the business has closed for good. */
   closedNotice: boolean;
+  flash: boolean;
+  frames: boolean;
+  oldBuilder?: string;
   brandColor?: string;
   emails: string[];
   socials: string[];
@@ -29,9 +34,13 @@ export function analyzeHtml(html: string, pageUrl: string, year = new Date().get
   return {
     viewport: /<meta[^>]+name\s*=\s*["']?viewport/i.test(html),
     telLink: /href\s*=\s*["']\s*tel:/i.test(html),
+    phoneShown: /(?:\+?1[\s.-]?)?\(?\b[2-9]\d{2}\)?[\s.-]?\d{3}[\s.-]\d{4}\b/.test(visibleText(html)),
     copyrightYear: copyrightYear(html, year),
     parked: PARKED.some((re) => re.test(html)) && html.length < 60_000,
     closedNotice: closedNotice(html),
+    flash: /<(?:embed|object|param)\b[^>]*(?:\.swf\b|x-shockwave-flash)|swfobject\.embedSWF\s*\(/i.test(html),
+    frames: /<frameset\b/i.test(html),
+    oldBuilder: oldBuilder(html),
     brandColor: brandColor(html),
     emails: emails(html, pageUrl),
     socials: socials(html),
@@ -54,14 +63,19 @@ const CLOSED = [
 /** Nearby words that mean "not really closed": a break, a move, or just one location. */
 const NOT_CLOSED = /temporar|until further|reopen|re-open|relocat|moved to|new location|other location|for the (?:day|night|holiday|season)|today|tonight/i;
 
-/** True when the page's visible text says the business has shut down for good. */
-export function closedNotice(html: string): boolean {
-  const text = html
+/** The text a visitor reads: no tags, scripts, styles or comments. */
+function visibleText(html: string): string {
+  return html
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&#39;|&rsquo;/gi, "'")
     .replace(/\s+/g, " ");
+}
+
+/** True when the page's visible text says the business has shut down for good. */
+export function closedNotice(html: string): boolean {
+  const text = visibleText(html);
   for (const re of CLOSED) {
     const g = new RegExp(re.source, "gi");
     for (const m of text.matchAll(g)) {
@@ -70,6 +84,21 @@ export function closedNotice(html: string): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Site builders that were discontinued long ago, as their pages identify them. Only tools
+ * that are truly gone are listed, because outreach emails may say so.
+ */
+const OLD_BUILDERS: Array<[RegExp, string]> = [
+  [/<meta[^>]+(?:name\s*=\s*["']generator["'][^>]*content\s*=\s*["'][^"']*frontpage|content\s*=\s*["']frontpage\.editor\.document)/i, "Microsoft FrontPage"],
+  [/<meta[^>]+name\s*=\s*["']generator["'][^>]*content\s*=\s*["']iweb\b/i, "Apple iWeb"],
+  [/<meta[^>]+name\s*=\s*["']generator["'][^>]*content\s*=\s*["'][^"']*golive/i, "Adobe GoLive"],
+  [/<script[^>]+src\s*=\s*["'][^"']*\b(?:museutils|museconfig)\b/i, "Adobe Muse"],
+];
+
+function oldBuilder(html: string): string | undefined {
+  return OLD_BUILDERS.find(([re]) => re.test(html))?.[1];
 }
 
 function copyrightYear(html: string, year: number): number | undefined {

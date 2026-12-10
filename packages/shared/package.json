@@ -9,6 +9,7 @@
     "./color": "./src/color.ts",
     "./slug": "./src/slug.ts",
     "./niches": "./src/niches.ts",
+    "./score": "./src/score.ts",
     "./db": "./src/db.ts"
   },
   "scripts": {

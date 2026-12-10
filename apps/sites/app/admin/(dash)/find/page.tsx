@@ -1,5 +1,6 @@
 import { getDb, listSearches } from "@pixel-awning/shared/db";
 import { NICHES, NICHE_IDS } from "@pixel-awning/shared/niches";
+import { MIN_LEAD_SCORE } from "@pixel-awning/shared/score";
 import { FindRunner } from "@/components/admin/FindRunner";
 
 export default async function FindPage() {
@@ -9,10 +10,10 @@ export default async function FindPage() {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Find businesses</h1>
       <p className="mt-1 text-sm text-neutral-500">
-        Searches Overture Maps for businesses in a US city, checks each website, and builds a demo for every one.
+        Searches Overture Maps for businesses in a US city, checks each website, and lists the ones scoring {MIN_LEAD_SCORE} or more.
       </p>
       <div className="mt-6">
-        <FindRunner niches={NICHE_IDS.map((id) => ({ id, label: NICHES[id].label }))} unfinished={unfinished} />
+        <FindRunner niches={NICHE_IDS.map((id) => ({ id, label: NICHES[id].label }))} unfinished={unfinished} minScore={MIN_LEAD_SCORE} />
       </div>
 
       {searches.length > 0 && (

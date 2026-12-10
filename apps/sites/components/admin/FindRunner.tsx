@@ -15,6 +15,8 @@ interface Checked {
   id: string;
   name: string;
   score: number | null;
+  /** Scored high enough to go on the leads list. */
+  listed?: boolean;
   state: string;
   error: string | null;
   /** Set when the business looks closed; it was skipped rather than added. */
@@ -50,7 +52,7 @@ async function postJson<T>(url: string, body?: unknown): Promise<T> {
  * Each check is its own short server request, so no single request outlives Vercel's
  * time limit. Closing the tab pauses the work; "Continue" picks it up again.
  */
-export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished: PendingSearch[] }) {
+export function FindRunner({ niches, unfinished, minScore }: { niches: Niche[]; unfinished: PendingSearch[]; minScore: number }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const [message, setMessage] = useState<string>();
@@ -117,15 +119,23 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
   async function resume(s: PendingSearch) {
     setError(undefined);
     setMessage(`Continuing ${s.location}…`);
-    const res = await fetch(`/api/admin/pending?search=${encodeURIComponent(s.id)}`);
-    const { pending } = (await res.json()) as { pending: string[] };
-    await checkAll(pending, s.id);
+    try {
+      const res = await fetch(`/api/admin/pending?search=${encodeURIComponent(s.id)}`);
+      if (!res.ok) throw new Error(`Couldn't load the unfinished checks (${res.status})`);
+      const { pending } = (await res.json()) as { pending: string[] };
+      await checkAll(pending, s.id);
+    } catch (err) {
+      setError((err as Error).message);
+      setPhase("idle");
+    }
   }
 
   const busy = phase === "searching" || phase === "checking";
   const done = results.length;
   const closed = results.filter((r) => r.closed).length;
-  const withEmail = results.filter((r) => r.hasEmail && r.state === "done" && !r.closed).length;
+  const listed = results.filter((r) => r.listed);
+  const listedWithEmail = listed.filter((r) => r.hasEmail).length;
+  const belowLine = results.filter((r) => r.state === "done" && !r.closed && !r.listed).length;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
@@ -175,9 +185,9 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
         </div>
         <div>
           <label htmlFor="limit" className={label}>
-            How many
+            How many to check
           </label>
-          <select id="limit" name="limit" defaultValue="10" className={input} disabled={busy}>
+          <select id="limit" name="limit" defaultValue="20" className={input} disabled={busy}>
             {LIMITS.map((n) => (
               <option key={n} value={n}>
                 {n} businesses
@@ -190,7 +200,8 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
         </button>
         <p className="text-xs text-neutral-500">
           Only independent businesses with a website are kept; chains are left out. After the search, each website is checked one by one. Keep
-          this tab open until it finishes.
+          this tab open until it finishes. Only those scoring {minScore} or more go on your leads list, usually a minority, so check
+          generously.
         </p>
 
         {unfinished.length > 0 && !busy && (
@@ -229,8 +240,13 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
             </div>
             <div className="mt-2 flex items-center justify-between text-sm text-neutral-600">
               <span>
-                {done} of {total} websites checked · {withEmail} with an email
-                {closed > 0 && ` · ${closed} skipped as closed`}
+                {done} of {total} checked ·{" "}
+                <strong className="font-semibold text-neutral-900">
+                  {listed.length} scored {minScore}+
+                </strong>
+                {listed.length > 0 && ` (${listedWithEmail} with an email)`}
+                {belowLine > 0 && ` · ${belowLine} below ${minScore}`}
+                {closed > 0 && ` · ${closed} closed`}
               </span>
               {phase === "checking" && (
                 <button type="button" onClick={() => (stop.current = true)} className="text-neutral-500 underline hover:text-neutral-900">
@@ -244,13 +260,23 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
                   <span className="truncate">{r.name}</span>
                   <span
                     title={r.closed ?? undefined}
-                    className={r.state === "error" ? "text-red-700" : r.closed ? "text-amber-700" : "tabular-nums text-neutral-600"}
+                    className={
+                      r.state === "error"
+                        ? "text-red-700"
+                        : r.closed
+                          ? "text-amber-700"
+                          : r.listed
+                            ? "font-medium tabular-nums text-neutral-900"
+                            : "tabular-nums text-neutral-400"
+                    }
                   >
                     {r.state === "error"
                       ? "check failed"
                       : r.closed
                         ? "skipped · looks closed"
-                        : `score ${r.score ?? "–"}${r.hasEmail ? "" : " · no email"}`}
+                        : r.listed
+                          ? `score ${r.score} · listed${r.hasEmail ? "" : " · no email"}`
+                          : `score ${r.score ?? "–"} · not listed`}
                   </span>
                 </li>
               ))}
@@ -263,6 +289,11 @@ export function FindRunner({ niches, unfinished }: { niches: Niche[]; unfinished
             <Link href={searchId ? `/admin?search=${searchId}` : "/admin"} className={btn}>
               See leads
             </Link>
+            {belowLine > 0 && (
+              <Link href={`/admin?view=low${searchId ? `&search=${searchId}` : ""}`} className={btnSecondary}>
+                See the {belowLine} below {minScore}
+              </Link>
+            )}
             {phase === "stopped" && <span className="self-center text-sm text-neutral-500">Paused. Use Continue to finish later.</span>}
           </div>
         )}

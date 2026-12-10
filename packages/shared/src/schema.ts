@@ -89,6 +89,12 @@ export const SiteSignalsSchema = z.object({
   pagespeedMobile: z.number().min(0).max(100).optional(),
   copyrightYear: z.number().int().optional(),
   telLink: z.boolean().optional(),
+  /** The page embeds Flash, which no browser plays anymore. */
+  flash: z.boolean().optional(),
+  /** The page is a frameset, a 1990s layout technique. */
+  frames: z.boolean().optional(),
+  /** A discontinued site builder made the page, e.g. "Microsoft FrontPage". */
+  oldBuilder: z.string().max(40).optional(),
   /** Why the business looks closed (site says so, domain gone, parked); such leads are skipped. */
   closed: z.string().max(120).optional(),
 });
