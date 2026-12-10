@@ -118,9 +118,32 @@ const hostOf = (u: string | undefined) => {
   }
 };
 
+/** Subdomains chains use for their branch pages: locations.papajohns.com, stores.example.com. */
+const BRANCH_HOST = /^(?:locations?|stores?|local|restaurants?)\.[^.]+\.[a-z]+$/i;
+/** A path to one branch among many: /store-locator/…, /locations/…, /location/…, /stores/… */
+const BRANCH_PATH = /\/(?:store-locator|locations?|stores?|restaurants?)\/[^/?#]+/i;
+/** Yext, a listings service used almost only by multi-location brands, tags its links. */
+const LISTINGS_TAG = /[?&](?:y_source|y_entity_id)=|[?&]utm_source=(?:yext|extnet|extendednetwork)\b/i;
+
 /**
- * Keep independent businesses: no chain brand (filtered in SQL), no website shared by
- * several locations, and a real website rather than a social or delivery page.
+ * True when a "website" is one branch's page on a multi-location brand's site rather than
+ * a business's own site, e.g. https://locations.schlotzskys.com/tx/austin/… or
+ * https://www.starbucks.com/store-locator/store/7788.
+ */
+export function isBranchPage(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(/^https?:\/\//i.test(url) ? url : `http://${url}`);
+    return BRANCH_HOST.test(u.hostname.replace(/^www\./i, "")) || BRANCH_PATH.test(u.pathname) || LISTINGS_TAG.test(u.search);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keep independent businesses: no chain brand and no website or name shared with other
+ * places in the area (both filtered in SQL), no website shared within these rows, not a
+ * chain's branch page, and a real website rather than a social or delivery page.
  */
 export function independentOnly(rows: PlaceRow[]): PlaceRow[] {
   const perHost = new Map<string, number>();
@@ -130,30 +153,71 @@ export function independentOnly(rows: PlaceRow[]): PlaceRow[] {
   }
   return rows.filter((r) => {
     const h = hostOf(r.websites?.[0]);
-    return h !== undefined && perHost.get(h) === 1 && !NOT_A_WEBSITE.test(h);
+    return h !== undefined && perHost.get(h) === 1 && !NOT_A_WEBSITE.test(h) && !isBranchPage(r.websites?.[0]);
   });
+}
+
+/** Places with the same name in one area beyond this many are taken to be a chain. */
+const MAX_SAME_NAME = 2;
+
+/**
+ * SQL for open, unbranded places of these categories in the area that have a website.
+ *
+ * With countChains, places whose website or name is shared with other places in the area
+ * are left out too. They're counted across every place in the area with a website, of
+ * any type, before the LIMIT: counting only the rows returned let a chain through
+ * whenever just one of its branches made the cut (a Krispy Kreme among 40 restaurants).
+ */
+export function placesSql(release: string, area: Area, categories: readonly string[], limit: number, countChains = true): string {
+  const [west, south, east, north] = area.bbox;
+  const categoryList = categories.map((cat) => `'${cat.replace(/[^a-z_]/g, "")}'`).join(", ");
+  const source = `read_parquet('s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*', hive_partitioning = 1)`;
+  const inArea = `bbox.xmin BETWEEN ${west} AND ${east} AND bbox.ymin BETWEEN ${south} AND ${north} AND websites IS NOT NULL`;
+  const columns = `id, names.primary AS name, basic_category, taxonomy.primary AS primary_category,
+      websites, emails, phones, socials,
+      addresses[1].freeform AS street, addresses[1].locality AS locality,
+      addresses[1].postcode AS postcode, addresses[1].region AS region,
+      (bbox.xmin + bbox.xmax) / 2 AS lng, (bbox.ymin + bbox.ymax) / 2 AS lat`;
+  const wanted = `basic_category IN (${categoryList})
+      AND brand IS NULL
+      AND coalesce(operating_status, 'open') = 'open'
+      AND confidence >= 0.5`;
+  const order = `ORDER BY (emails IS NOT NULL) DESC, confidence DESC
+    LIMIT ${Math.max(1, Math.min(limit, 1000))}`;
+
+  if (!countChains) return `SELECT ${columns} FROM ${source} WHERE ${inArea} AND ${wanted} ${order}`;
+  return `
+    WITH area AS (
+      SELECT ${columns}, brand, operating_status, confidence,
+        nullif(regexp_extract(lower(websites[1]), '^(?:[a-z]+://)?(?:www\\.)?([^/:?#]+)', 1), '') AS host
+      FROM ${source}
+      WHERE ${inArea}
+    ),
+    counted AS (
+      SELECT *,
+        count(host) OVER (PARTITION BY host) AS host_places,
+        count(*) OVER (PARTITION BY lower(trim(name))) AS name_places
+      FROM area
+    )
+    SELECT id, name, basic_category, primary_category, websites, emails, phones, socials,
+      street, locality, postcode, region, lng, lat
+    FROM counted
+    WHERE ${wanted}
+      AND host_places = 1
+      AND name_places <= ${MAX_SAME_NAME}
+    ${order}`;
 }
 
 export async function findPlaces(area: Area, categories: readonly string[], limit: number): Promise<PlaceRow[]> {
   const [release, c] = await Promise.all([latestRelease(), duck()]);
-  const [west, south, east, north] = area.bbox;
-  const categoryList = categories.map((cat) => `'${cat.replace(/[^a-z_]/g, "")}'`).join(", ");
-  const sql = `
-    SELECT id, names.primary AS name, basic_category, taxonomy.primary AS primary_category,
-      websites, emails, phones, socials,
-      addresses[1].freeform AS street, addresses[1].locality AS locality,
-      addresses[1].postcode AS postcode, addresses[1].region AS region,
-      (bbox.xmin + bbox.xmax) / 2 AS lng, (bbox.ymin + bbox.ymax) / 2 AS lat
-    FROM read_parquet('s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*', hive_partitioning = 1)
-    WHERE bbox.xmin BETWEEN ${west} AND ${east}
-      AND bbox.ymin BETWEEN ${south} AND ${north}
-      AND basic_category IN (${categoryList})
-      AND websites IS NOT NULL
-      AND brand IS NULL
-      AND coalesce(operating_status, 'open') = 'open'
-      AND confidence >= 0.5
-    ORDER BY (emails IS NOT NULL) DESC, confidence DESC
-    LIMIT ${Math.max(1, Math.min(limit, 1000))}`;
-  const reader = await c.runAndReadAll(sql);
-  return independentOnly(reader.getRowObjectsJson() as unknown as PlaceRow[]);
+  let rows: PlaceRow[];
+  try {
+    rows = (await c.runAndReadAll(placesSql(release, area, categories, limit))).getRowObjectsJson() as unknown as PlaceRow[];
+  } catch (err) {
+    // Counting chains area-wide is a heavier query. Should it fail, search the plain way
+    // rather than not at all: the branch-page and shared-site checks below still apply.
+    console.error("Overture chain-count query failed; searching without it:", err);
+    rows = (await c.runAndReadAll(placesSql(release, area, categories, limit, false))).getRowObjectsJson() as unknown as PlaceRow[];
+  }
+  return independentOnly(rows);
 }

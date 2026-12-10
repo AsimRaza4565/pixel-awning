@@ -30,3 +30,18 @@ Each entry says what was decided and why.
 15. **`noindex` header and meta, but no disallow-all `robots.txt`**, so crawlers and
     link previewers can see the noindex and fetch the preview image.
 16. **Studio name lives in Settings**, with "Pixel Awning" as the placeholder.
+17. **Only leads scoring 40+ are listed**, the owner's choice, to focus on sites that
+    really need work. Low scorers are kept (so searches don't find them again) under
+    "Below 40". The points were set so 40 means a broken site or a serious problem plus
+    another. "Well reviewed" is a note, not points, so it can't lift a fine site onto the
+    list. Low mobile speed is only ever called slow, never "hard to use".
+18. **A site is retried once before it's called down.** "Didn't load" alone lists a lead
+    and is quoted in the email, so a single timeout shouldn't decide it.
+19. **Chains are counted across the whole search area**, before the result limit, by
+    shared website and by name (3+ places with one name), and chain branch pages
+    (`locations.` subdomains, `/store-locator/…`, Yext tags) are dropped. If that heavier
+    query fails, the search falls back to the plain one rather than failing.
+20. **Emails list the real problems found on the site**, up to three, most serious first,
+    with specifics (speed score, footer year) and the site's address. A draft with no
+    problem to mention, or from a check over 30 days old, can't be opened in Gmail.
+    "Can't be tapped to call" is only claimed when the page shows a phone number.

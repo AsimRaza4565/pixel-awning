@@ -1,14 +1,15 @@
 import { parseArgs } from "node:util";
-import { getDb, listLeads, pendingLeadIds } from "@pixel-awning/shared/db";
+import { getDb, isListed, listLeads, pendingLeadIds } from "@pixel-awning/shared/db";
 import { NICHE_IDS, type NicheId } from "@pixel-awning/shared/niches";
+import { MIN_LEAD_SCORE } from "@pixel-awning/shared/score";
 import { runSearch } from "./find";
-import { processLead } from "./process";
+import { processLead, rescoreIfOutdated } from "./process";
 
 /**
  * Command-line access to the same steps as the dashboard, for local testing.
  *   pnpm cli find --location "Austin, TX" [--limit 20]
  *   pnpm cli check
- *   pnpm cli report
+ *   pnpm cli report        (listed leads, scoring MIN_LEAD_SCORE or more; --all for every lead)
  */
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -17,6 +18,7 @@ async function main(): Promise<void> {
       location: { type: "string" },
       niche: { type: "string", default: "restaurant" },
       limit: { type: "string", default: "20" },
+      all: { type: "boolean", default: false },
     },
   });
   const sql = await getDb();
@@ -34,17 +36,28 @@ async function main(): Promise<void> {
       const ids = await pendingLeadIds(sql);
       for (const [i, id] of ids.entries()) {
         const r = await processLead(sql, id);
-        console.log(`${i + 1}/${ids.length} ${r.lead.name}: ${r.checkState === "done" ? `score ${r.score}` : r.checkError}`);
+        const outcome =
+          r.checkState !== "done"
+            ? r.checkError
+            : r.signals?.closed
+              ? `skipped, looks closed (${r.signals.closed})`
+              : `score ${r.score}${isListed(r.score) ? " · listed" : ` · below ${MIN_LEAD_SCORE}, not listed`}`;
+        console.log(`${i + 1}/${ids.length} ${r.lead.name}: ${outcome}`);
       }
       return;
     }
-    case "report":
-      for (const r of await listLeads(sql)) {
+    case "report": {
+      const rescored = await rescoreIfOutdated(sql);
+      if (rescored) console.log(`Re-scored ${rescored} saved leads with the current rules.\n`);
+      const leads = await listLeads(sql, values.all ? {} : { views: ["new", "contacted", "replied", "won"] });
+      for (const r of leads) {
         console.log(`${String(r.score ?? "–").padStart(3)}  ${r.status.padEnd(10)} ${r.lead.name} (${r.lead.address.city}) ${r.lead.email ?? r.enrichment?.emails[0] ?? ""}`);
       }
+      if (!values.all) console.log(`\n${leads.length} listed (new leads scoring ${MIN_LEAD_SCORE}+, and those you've contacted). Add --all for every lead.`);
       return;
+    }
     default:
-      console.log("Commands: find --location \"City, ST\" [--limit 20] | check | report");
+      console.log("Commands: find --location \"City, ST\" [--limit 20] | check | report [--all]");
   }
 }
 
